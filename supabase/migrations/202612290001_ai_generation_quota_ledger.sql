@@ -121,7 +121,7 @@ begin
     raise exception 'AUTH_REQUIRED' using errcode = '42501';
   end if;
   if p_request_key is null or length(p_request_key) not between 8 and 128
-    or p_status not in ('succeeded', 'failed')
+    or p_status is null or p_status not in ('succeeded', 'failed')
     or (p_provider is not null and length(p_provider) > 80)
     or (p_model is not null and length(p_model) > 160)
     or (p_prompt_tokens is not null and p_prompt_tokens not between 0 and 1000000)
