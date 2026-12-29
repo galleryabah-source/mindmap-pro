@@ -76,7 +76,7 @@ export async function extractScannedPdfInBrowser(
     );
   }
 
-  const pdfRef: { current: Awaited<ReturnType<typeof import("pdfjs-dist/legacy/build/pdf.mjs").getDocument>["promise"]> | null } = { current: null };
+  const pdfTaskRef: { current: ReturnType<typeof import("pdfjs-dist/legacy/build/pdf.mjs").getDocument> | null } = { current: null };
   const workerRef: { current: Awaited<ReturnType<typeof import("tesseract.js").createWorker>> | null } = { current: null };
   let timeoutHandle: ReturnType<typeof setTimeout> | undefined;
   let timedOut = false;
@@ -96,12 +96,13 @@ export async function extractScannedPdfInBrowser(
       const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
       pdfjs.GlobalWorkerOptions.workerSrc = "https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/legacy/build/pdf.worker.min.mjs";
 
-      const pdfDocument = await pdfjs.getDocument({
+      const pdfLoadingTask = pdfjs.getDocument({
         data: await file.arrayBuffer(),
         enableXfa: false,
         stopAtErrors: true,
-      }).promise;
-      pdfRef.current = pdfDocument;
+      });
+      pdfTaskRef.current = pdfLoadingTask;
+      const pdfDocument = await pdfLoadingTask.promise;
 
       if (pdfDocument.numPages < 1 || pdfDocument.numPages > AI_PDF_OCR_LIMITS.maxPages) {
         throw new BrowserPdfOcrError(
@@ -120,7 +121,7 @@ export async function extractScannedPdfInBrowser(
         logger: (message: { status?: string; progress?: number }) => {
           onProgress?.({
             page: 0,
-            totalPages: pdfRef.current?.numPages ?? 0,
+            totalPages: pdfTaskRef.current ? pdfTaskRef.current.promise.then((document) => document.numPages) as unknown as number : 0,
             status: message.status ?? "Menyiapkan OCR",
             progress: typeof message.progress === "number" ? message.progress : 0,
           });
@@ -260,9 +261,9 @@ export async function extractScannedPdfInBrowser(
     } else if (workerRef.current) {
       await workerRef.current.terminate();
     }
-    if (pdfRef.current) {
+    if (pdfTaskRef.current) {
       try {
-        await pdfRef.current.destroy();
+        await pdfTaskRef.current.destroy();
       } catch {
         // PDF cleanup errors do not replace the extraction result.
       }
