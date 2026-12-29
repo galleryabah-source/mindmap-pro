@@ -1,0 +1,52 @@
+name: Dependency remediation preview
+
+on:
+  push:
+    branches:
+      - security/dependency-remediation
+
+permissions:
+  contents: read
+
+jobs:
+  remediate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Align direct framework and lint dependencies
+        run: |
+          npm install --save-exact next@16.5.3 eslint-config-next@16.5.3
+          npm install --save-dev --save-exact eslint@9.39.5
+      - name: Apply non-breaking transitive security fixes
+        run: npm audit fix
+      - name: Clean install
+        run: npm ci
+      - name: Enforce high and critical audit gate
+        run: npm audit --audit-level=high
+      - name: Capture complete audit report
+        if: always()
+        run: npm audit --json > dependency-audit.json || true
+      - name: Lint
+        run: npm run lint
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Unit and route tests
+        run: npm test
+      - name: Production build
+        run: npm run build
+      - name: Upload npm-generated remediation files
+        uses: actions/upload-artifact@v4
+        with:
+          name: dependency-remediation-output
+          path: |
+            package.json
+            package-lock.json
+            dependency-audit.json
+          if-no-files-found: error
