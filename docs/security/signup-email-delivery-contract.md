@@ -172,7 +172,7 @@ An outbox item at the maximum of 12 attempts must not return to `pending`, even 
 - Browser-side signup is disabled in `app/login/login-form.tsx`; existing password login remains available.
 - Concrete server-only Supabase adapters exist in `lib/server/signup-adapters.ts` and `lib/server/signup-delivery-adapters.ts`.
 - The request orchestration, intent ledger, atomic enqueue, worker adapter, and bounded batch runner are implemented on this isolated branch.
-- No HTTP signup route is present. The network/client fingerprint argument is not yet produced by a verified proxy adapter; do not pass a raw request header into `createTrustedSignupDependencies`.
+- A gated `POST /api/auth/signup` route is present. It obtains the client fingerprint only through `getCloudflareTrustedClientFingerprint`; no raw browser forwarding header is passed to the signup adapter.
 - No provider is selected and no real email is sent. No scheduler/worker runtime is deployed.
 - CI on commit `33269fe363560bba7518e7dcd1a1bc631f5451df`: both push run #1365 and PR run #1366 completed successfully, including web checks, dependency audit, Supabase migration/pgTAP, trusted Admin lifecycle, authenticated API tenant isolation, and graph concurrency.
 
@@ -196,7 +196,7 @@ Configuration:
 - Route the public application hostname through the Worker.
 - Do not expose the HMAC secret in browser variables, source control, or logs.
 
-The Worker file is a deployment artifact only; it has not been deployed or bound to a production hostname. The verifier is not yet wired into an HTTP signup route. Direct-origin bypass protection, actual Cloudflare account configuration, and end-to-end request verification remain release gates. Do not enable signup until those are independently verified.
+The Worker file is a deployment artifact only; it has not been deployed or bound to a production hostname. The verifier is wired into the gated signup route. Direct-origin bypass protection, actual Cloudflare account configuration, and end-to-end request verification remain release gates. Do not enable signup until those are independently verified.
 
 
 ## Gated Cloudflare-verified signup route
@@ -210,6 +210,11 @@ Before the feature flag can be enabled in any environment:
 - `SIGNUP_RATE_LIMIT_HMAC_SECRET`, `SIGNUP_INTENT_HMAC_SECRET`, Supabase Admin credentials, migrations, and the delivery worker/provider must be configured and validated.
 - Staging end-to-end tests must verify valid signed requests, invalid signatures, replay/expiry behavior, direct-origin bypass denial, generic account responses, rate limiting, and outbox delivery.
 
-The route enforces exact Origin matching, JSON-only input, a 16 KiB body limit, strict email/password-only input, Cloudflare HMAC verification, durable rate limiting, and generic public responses. It generates the request ID on the server and never accepts role, tenant, workspace, app context, or redirect from the caller.
+The route enforces exact Origin matching, JSON-only input, a 16 KiB streamed body limit (rejecting excess bytes before buffering the full payload), Cloudflare HMAC verification before reading the body, strict email/password-only input, durable rate limiting, and generic public responses. It generates the request ID on the server and never accepts role, tenant, workspace, app context, or redirect from the caller.
 
 The endpoint is code-complete for isolated testing only. It has not been enabled, deployed, or connected to a public hostname. No claim is made that the Cloudflare origin restriction has been configured; that remains an infrastructure gate.
+
+
+## Signup route hardening checkpoint
+
+The signup route now verifies the signed Cloudflare assertion before consuming the request body. It reads the body as a bounded stream and cancels once the 16 KiB limit is exceeded, preventing an unbounded `request.text()` allocation for oversized bodies. Regression coverage verifies the streamed-size rejection path. The route remains disabled by default.
