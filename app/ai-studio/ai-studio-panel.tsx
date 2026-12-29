@@ -155,7 +155,7 @@ export function AIStudioPanel() {
             rows={12}
             maxLength={300000}
             spellCheck={false}
-            placeholder={'{
+            placeholder={`{
   "title": "Judul mind map",
   "topics": [],
   "edges": [],
@@ -164,7 +164,7 @@ export function AIStudioPanel() {
     "sourceId": "source-1",
     "extractionMethod": "text"
   }
-}'}
+}`}
             aria-label="JSON draft terstruktur"
           />
           <div className={styles.panelFooter}>
