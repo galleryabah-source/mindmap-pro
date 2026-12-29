@@ -2,10 +2,10 @@
 -- No source documents or generated graph content are stored in this table.
 begin;
 
-create table if not exists public.ai_generation_requests (
+create table if not exists mindmap.ai_generation_requests (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users(id) on delete cascade,
-  workspace_id uuid not null references public.workspaces(id) on delete cascade,
+  workspace_id uuid not null references mindmap.workspaces(id) on delete cascade,
   request_key text not null check (length(request_key) between 8 and 128),
   usage_date date not null default (timezone('Asia/Jakarta', now()))::date,
   input_characters integer not null check (input_characters between 1 and 50000),
@@ -21,12 +21,12 @@ create table if not exists public.ai_generation_requests (
 );
 
 create index if not exists ai_generation_requests_daily_usage_idx
-  on public.ai_generation_requests (user_id, usage_date, created_at desc);
+  on mindmap.ai_generation_requests (user_id, usage_date, created_at desc);
 
-alter table public.ai_generation_requests enable row level security;
-revoke all on public.ai_generation_requests from public, anon, authenticated;
+alter table mindmap.ai_generation_requests enable row level security;
+revoke all on mindmap.ai_generation_requests from public, anon, authenticated;
 
-create or replace function public.reserve_ai_generation_request(
+create or replace function mindmap.reserve_ai_generation_request(
   p_workspace_id uuid,
   p_request_key text,
   p_input_characters integer
@@ -55,7 +55,7 @@ begin
   end if;
 
   if not exists (
-    select 1 from public.workspace_members wm
+    select 1 from mindmap.workspace_members wm
     where wm.workspace_id = p_workspace_id
       and wm.user_id = v_user_id
       and wm.role in ('owner', 'admin', 'editor')
@@ -69,7 +69,7 @@ begin
   );
 
   if exists (
-    select 1 from public.ai_generation_requests r
+    select 1 from mindmap.ai_generation_requests r
     where r.user_id = v_user_id and r.request_key = p_request_key
   ) then
     raise exception 'AI_REQUEST_DUPLICATE' using errcode = '23505';
@@ -77,14 +77,14 @@ begin
 
   select count(*)::integer, coalesce(sum(input_characters), 0)
     into v_request_count, v_character_count
-  from public.ai_generation_requests r
+  from mindmap.ai_generation_requests r
   where r.user_id = v_user_id and r.usage_date = v_usage_date;
 
   if v_request_count >= 2 or v_character_count + p_input_characters > 100000 then
     raise exception 'AI_QUOTA_EXCEEDED' using errcode = 'P0001';
   end if;
 
-  insert into public.ai_generation_requests (
+  insert into mindmap.ai_generation_requests (
     user_id, workspace_id, request_key, usage_date, input_characters
   ) values (
     v_user_id, p_workspace_id, p_request_key, v_usage_date, p_input_characters
@@ -99,7 +99,7 @@ begin
 end;
 $$;
 
-create or replace function public.complete_ai_generation_request(
+create or replace function mindmap.complete_ai_generation_request(
   p_request_key text,
   p_status text,
   p_provider text default null,
@@ -130,7 +130,7 @@ begin
     raise exception 'INVALID_AI_COMPLETION' using errcode = '22023';
   end if;
 
-  update public.ai_generation_requests
+  update mindmap.ai_generation_requests
   set status = p_status,
       provider = p_provider,
       model = p_model,
@@ -149,13 +149,13 @@ begin
 end;
 $$;
 
-revoke all on function public.reserve_ai_generation_request(uuid, text, integer) from public, anon;
-revoke all on function public.complete_ai_generation_request(text, text, text, text, integer, integer, text) from public, anon;
-grant execute on function public.reserve_ai_generation_request(uuid, text, integer) to authenticated;
-grant execute on function public.complete_ai_generation_request(text, text, text, text, integer, integer, text) to authenticated;
+revoke all on function mindmap.reserve_ai_generation_request(uuid, text, integer) from public, anon;
+revoke all on function mindmap.complete_ai_generation_request(text, text, text, text, integer, integer, text) from public, anon;
+grant execute on function mindmap.reserve_ai_generation_request(uuid, text, integer) to authenticated;
+grant execute on function mindmap.complete_ai_generation_request(text, text, text, text, integer, integer, text) to authenticated;
 
-comment on table public.ai_generation_requests is
+comment on table mindmap.ai_generation_requests is
   'Minimal per-user AI generation quota and audit ledger. Source text and generated graph payloads are never stored.';
-comment on function public.reserve_ai_generation_request(uuid, text, integer) is
+comment on function mindmap.reserve_ai_generation_request(uuid, text, integer) is
   'Atomically reserves one daily AI request (2/day, 100k source characters/day) for an authorized workspace editor.';
 commit;
