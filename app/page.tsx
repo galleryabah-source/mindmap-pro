@@ -83,7 +83,11 @@ export default function HomePage() {
 
   useEffect(() => {
     const applyStoredTheme = () => {
-      setDark(readEditorPreferences(window.localStorage).theme === "dark");
+      try {
+        setDark(readEditorPreferences(window.localStorage).theme === "dark");
+      } catch {
+        setDark(false);
+      }
     };
     applyStoredTheme();
     window.addEventListener(EDITOR_PREFERENCES_EVENT, applyStoredTheme);
@@ -92,10 +96,14 @@ export default function HomePage() {
 
   const changeTheme = useCallback((theme: EditorTheme) => {
     setDark(theme === "dark");
-    if (writeEditorPreferences(window.localStorage, { theme })) {
-      window.dispatchEvent(new Event(EDITOR_PREFERENCES_EVENT));
-    } else {
-      setNotice("Tema berubah untuk sesi ini, tetapi preferensi tidak dapat disimpan di browser.");
+    try {
+      if (writeEditorPreferences(window.localStorage, { theme })) {
+        window.dispatchEvent(new Event(EDITOR_PREFERENCES_EVENT));
+      } else {
+        setNotice("Tema berubah untuk sesi ini, tetapi preferensi tidak dapat disimpan di browser.");
+      }
+    } catch {
+      setNotice("Tema berubah untuk sesi ini, tetapi penyimpanan browser tidak tersedia.");
     }
   }, []);
 
