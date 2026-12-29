@@ -3,7 +3,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 select plan(16);
 
-select has_column('public', 'map_edges', 'metadata', 'cross-links have a metadata column for canonical round-trip');
+select has_column('mindmap', 'map_edges', 'metadata', 'cross-links have a metadata column for canonical round-trip');
 select ok((select a.atttypid = 'jsonb'::regtype and a.attnotnull
   from pg_catalog.pg_attribute a
   where a.attrelid = 'mindmap.map_edges'::regclass
@@ -21,7 +21,7 @@ select ok((select exists (
     and c.contype = 'c' and c.convalidated
 )), 'cross-link metadata is constrained to JSON objects');
 
-select has_table('public', 'graph_mutation_requests', 'private graph mutation idempotency ledger exists');
+select has_table('mindmap', 'graph_mutation_requests', 'private graph mutation idempotency ledger exists');
 select ok((select relrowsecurity from pg_catalog.pg_class where oid = 'mindmap.graph_mutation_requests'::regclass),
   'idempotency ledger has row-level security enabled');
 select ok(not has_table_privilege('anon', 'mindmap.graph_mutation_requests', 'SELECT'),
