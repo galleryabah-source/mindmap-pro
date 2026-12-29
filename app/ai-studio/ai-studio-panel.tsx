@@ -153,6 +153,7 @@ export function AIStudioPanel() {
               setError("");
             }}
             rows={12}
+            maxLength={300000}
             spellCheck={false}
             placeholder={'{
   "title": "Judul mind map",
@@ -225,7 +226,7 @@ export function AIStudioPanel() {
       <section className={styles.boundary}>
         <h3>Batas implementasi saat ini</h3>
         <p>Belum ada koneksi model AI, unggah PDF, OCR, embedding, atau penyimpanan cloud untuk draft. Validasi berjalan di browser pada teks yang Anda tempel. Setelah draft lolos pemeriksaan dan disetujui, file JSON dapat diimpor ke Mind Map Editor.</p>
-        <a href="/docs/AI_KNOWLEDGE_STUDIO.md" target="_blank" rel="noreferrer">Baca kontrak pipeline dan batas keamanan</a>
+        <a href="https://github.com/galleryabah-source/mindmap-pro/blob/feat/ui-03h-ai-knowledge-studio/docs/AI_KNOWLEDGE_STUDIO.md" target="_blank" rel="noreferrer">Baca kontrak pipeline dan batas keamanan</a>
       </section>
     </div>
   );
