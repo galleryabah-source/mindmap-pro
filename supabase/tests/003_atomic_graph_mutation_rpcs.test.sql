@@ -2,9 +2,9 @@ begin;
 create extension if not exists pgtap with schema extensions;
 select plan(19);
 
-select has_function('public','create_map',array['uuid','text','jsonb','text'],'create_map RPC exists');
-select has_function('public','save_map_snapshot',array['uuid','integer','jsonb','text','text'],'save snapshot RPC exists');
-select has_function('public','restore_map_revision',array['uuid','integer','integer','text'],'restore revision RPC exists');
+select has_function('mindmap','create_map',array['uuid','text','jsonb','text'],'create_map RPC exists');
+select has_function('mindmap','save_map_snapshot',array['uuid','integer','jsonb','text','text'],'save snapshot RPC exists');
+select has_function('mindmap','restore_map_revision',array['uuid','integer','integer','text'],'restore revision RPC exists');
 
 select ok(has_function_privilege('authenticated','mindmap.create_map(uuid,text,jsonb,text)','EXECUTE'),
   'authenticated role can invoke create_map');
