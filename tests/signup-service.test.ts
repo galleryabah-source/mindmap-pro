@@ -6,17 +6,15 @@ function makeDependencies(
 ): SignupServiceDependencies {
   return {
     reserveAttempt: vi.fn().mockResolvedValue({ allowed: true }),
-    createUnconfirmedUser: vi.fn().mockResolvedValue({
+    claimSignupIntent: vi.fn().mockResolvedValue({
+      kind: "claimed",
+      intentId: "intent-123",
+      leaseToken: "lease-secret",
+    }),
+    ensureUnconfirmedUser: vi.fn().mockResolvedValue({
       user: { id: "user-123", email: "person@example.com" },
     }),
-    generateConfirmationLink: vi.fn().mockResolvedValue({
-      actionLink: "https://auth.example.test/confirm?token_hash=one-time-secret&type=email",
-    }),
-    deliverConfirmationEmail: vi.fn().mockResolvedValue({
-      accepted: true,
-      providerMessageId: "provider-message-123",
-    }),
-    recordDeliveryOutcome: vi.fn().mockResolvedValue(undefined),
+    completeIntentAndEnqueueDelivery: vi.fn().mockResolvedValue(undefined),
     ...overrides,
   };
 }
@@ -29,11 +27,10 @@ const input = {
 const context = {
   requestId: "request-12345678",
   clientFingerprint: "trusted-proxy-client-fingerprint",
-  confirmationRedirect: "https://mindmap.example.test/auth/callback",
 };
 
 describe("runTrustedSignup", () => {
-  it("reserves a durable attempt before creating an unconfirmed MindMap identity", async () => {
+  it("claims a durable intent, ensures one trusted identity, and atomically enqueues delivery", async () => {
     const deps = makeDependencies();
 
     const result = await runTrustedSignup(input, context, deps);
@@ -44,30 +41,24 @@ describe("runTrustedSignup", () => {
       clientFingerprint: context.clientFingerprint,
       requestId: context.requestId,
     });
-    expect(deps.createUnconfirmedUser).toHaveBeenCalledWith({
+    expect(deps.claimSignupIntent).toHaveBeenCalledWith({
+      normalizedEmail: "person@example.com",
+      requestId: context.requestId,
+    });
+    expect(deps.ensureUnconfirmedUser).toHaveBeenCalledWith({
       email: "person@example.com",
       password: input.password,
       appMetadata: { app_context: "mindmap-pro" },
     });
-    expect(deps.generateConfirmationLink).toHaveBeenCalledWith({
+    expect(deps.completeIntentAndEnqueueDelivery).toHaveBeenCalledWith({
+      intentId: "intent-123",
+      leaseToken: "lease-secret",
       userId: "user-123",
-      email: "person@example.com",
-      redirectTo: context.confirmationRedirect,
-    });
-    expect(deps.deliverConfirmationEmail).toHaveBeenCalledWith({
-      recipient: "person@example.com",
-      confirmationUrl: "https://auth.example.test/confirm?token_hash=one-time-secret&type=email",
-      correlationId: context.requestId,
-    });
-    expect(deps.recordDeliveryOutcome).toHaveBeenCalledWith({
-      userId: "user-123",
-      correlationId: context.requestId,
-      status: "sent",
-      providerMessageId: "provider-message-123",
+      requestId: context.requestId,
     });
   });
 
-  it("does not create an Auth user when the shared limiter denies the attempt", async () => {
+  it("does not claim an intent or create an identity when rate limited", async () => {
     const deps = makeDependencies({
       reserveAttempt: vi.fn().mockResolvedValue({
         allowed: false,
@@ -79,9 +70,9 @@ describe("runTrustedSignup", () => {
       kind: "rate_limited",
       retryAfterSeconds: 90,
     });
-    expect(deps.createUnconfirmedUser).not.toHaveBeenCalled();
-    expect(deps.generateConfirmationLink).not.toHaveBeenCalled();
-    expect(deps.deliverConfirmationEmail).not.toHaveBeenCalled();
+    expect(deps.claimSignupIntent).not.toHaveBeenCalled();
+    expect(deps.ensureUnconfirmedUser).not.toHaveBeenCalled();
+    expect(deps.completeIntentAndEnqueueDelivery).not.toHaveBeenCalled();
   });
 
   it("clamps invalid retry intervals to a safe range", async () => {
@@ -98,84 +89,21 @@ describe("runTrustedSignup", () => {
     });
   });
 
-  it("returns the same public result when Auth does not create a user", async () => {
+  it("returns a generic accepted result for an already active intent without creating another identity", async () => {
     const deps = makeDependencies({
-      createUnconfirmedUser: vi.fn().mockResolvedValue({
-        user: null,
-        errorCode: "USER_ALREADY_EXISTS",
-      }),
+      claimSignupIntent: vi.fn().mockResolvedValue({ kind: "already_active" }),
     });
 
     await expect(runTrustedSignup(input, context, deps)).resolves.toEqual({
       kind: "accepted",
     });
-    expect(deps.generateConfirmationLink).not.toHaveBeenCalled();
-    expect(deps.deliverConfirmationEmail).not.toHaveBeenCalled();
+    expect(deps.ensureUnconfirmedUser).not.toHaveBeenCalled();
+    expect(deps.completeIntentAndEnqueueDelivery).not.toHaveBeenCalled();
   });
 
-  it("records pending delivery when confirmation link generation fails", async () => {
+  it("does not enqueue delivery when identity creation or recovery cannot be confirmed", async () => {
     const deps = makeDependencies({
-      generateConfirmationLink: vi.fn().mockResolvedValue({
-        actionLink: null,
-        errorCode: "LINK_GENERATION_FAILED",
-      }),
-    });
-
-    await expect(runTrustedSignup(input, context, deps)).resolves.toEqual({
-      kind: "accepted",
-    });
-    expect(deps.deliverConfirmationEmail).not.toHaveBeenCalled();
-    expect(deps.recordDeliveryOutcome).toHaveBeenCalledWith({
-      userId: "user-123",
-      correlationId: context.requestId,
-      status: "pending",
-      errorCode: "LINK_GENERATION_FAILED",
-    });
-  });
-
-  it("records pending delivery on provider failure without exposing provider details", async () => {
-    const deps = makeDependencies({
-      deliverConfirmationEmail: vi.fn().mockResolvedValue({
-        accepted: false,
-        retryable: true,
-        errorCode: "PROVIDER_TIMEOUT",
-      }),
-    });
-
-    await expect(runTrustedSignup(input, context, deps)).resolves.toEqual({
-      kind: "accepted",
-    });
-    expect(deps.recordDeliveryOutcome).toHaveBeenCalledWith({
-      userId: "user-123",
-      correlationId: context.requestId,
-      status: "pending",
-      errorCode: "PROVIDER_TIMEOUT",
-    });
-  });
-
-  it("records permanent email delivery errors as failed", async () => {
-    const deps = makeDependencies({
-      deliverConfirmationEmail: vi.fn().mockResolvedValue({
-        accepted: false,
-        retryable: false,
-        errorCode: "INVALID_RECIPIENT",
-      }),
-    });
-
-    await expect(runTrustedSignup(input, context, deps)).resolves.toEqual({
-      kind: "accepted",
-    });
-    expect(deps.recordDeliveryOutcome).toHaveBeenCalledWith({
-      userId: "user-123",
-      correlationId: context.requestId,
-      status: "failed",
-      errorCode: "INVALID_RECIPIENT",
-    });
-  });
-
-  it("does not record or send a confirmation link when user creation fails", async () => {
-    const deps = makeDependencies({
-      createUnconfirmedUser: vi.fn().mockResolvedValue({
+      ensureUnconfirmedUser: vi.fn().mockResolvedValue({
         user: null,
         errorCode: "AUTH_PROVIDER_UNAVAILABLE",
       }),
@@ -184,8 +112,16 @@ describe("runTrustedSignup", () => {
     await expect(runTrustedSignup(input, context, deps)).resolves.toEqual({
       kind: "accepted",
     });
-    expect(deps.generateConfirmationLink).not.toHaveBeenCalled();
-    expect(deps.deliverConfirmationEmail).not.toHaveBeenCalled();
-    expect(deps.recordDeliveryOutcome).not.toHaveBeenCalled();
+    expect(deps.completeIntentAndEnqueueDelivery).not.toHaveBeenCalled();
+  });
+
+  it("never sends email or generates a confirmation link in the request path", async () => {
+    const deps = makeDependencies();
+
+    await runTrustedSignup(input, context, deps);
+
+    expect(Object.keys(deps)).not.toContain("generateConfirmationLink");
+    expect(Object.keys(deps)).not.toContain("deliverConfirmationEmail");
+    expect(Object.keys(deps)).not.toContain("recordDeliveryOutcome");
   });
 });
