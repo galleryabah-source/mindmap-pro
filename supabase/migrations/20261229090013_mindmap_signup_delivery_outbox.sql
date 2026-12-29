@@ -162,7 +162,7 @@ declare
 begin
   if p_outbox_id is null or p_lease_token_hash is null
     or p_lease_token_hash !~ '^[0-9a-f]{64}$'
-    or p_outcome not in ('accepted','retryable','permanent','ambiguous')
+    or p_outcome is null or p_outcome not in ('accepted','retryable','permanent','ambiguous')
     or p_retry_after_seconds is null or p_retry_after_seconds not between 1 and 86400
     or (p_provider_message_id is not null and length(p_provider_message_id) > 200)
     or (p_failure_code is not null and length(p_failure_code) > 80) then
@@ -201,7 +201,8 @@ begin
   where id = p_outbox_id;
 
   update mindmap_private.signup_intents
-  set state = v_next, updated_at = pg_catalog.now(), failure_code = p_failure_code
+  set state = case when v_next = 'pending' then 'delivery_pending' else v_next end,
+      updated_at = pg_catalog.now(), failure_code = p_failure_code
   where id = v_item.signup_intent_id;
 
   return pg_catalog.jsonb_build_object('kind',v_next,'attempt',v_item.attempt_count);
@@ -223,7 +224,7 @@ declare
   v_next text;
 begin
   if p_outbox_id is null
-    or p_resolution not in ('accepted','not_accepted','manual_review')
+    or p_resolution is null or p_resolution not in ('accepted','not_accepted','manual_review')
     or p_evidence_code is null or length(p_evidence_code) not between 3 and 80 then
     raise exception 'INVALID_SIGNUP_DELIVERY_RECONCILIATION' using errcode = '22023';
   end if;
@@ -252,7 +253,8 @@ begin
   where id = p_outbox_id;
 
   update mindmap_private.signup_intents
-  set state = v_next, failure_code = p_evidence_code, updated_at = pg_catalog.now()
+  set state = case when v_next = 'pending' then 'delivery_pending' else v_next end,
+      failure_code = p_evidence_code, updated_at = pg_catalog.now()
   where id = v_item.signup_intent_id;
 
   return pg_catalog.jsonb_build_object('kind',v_next);
