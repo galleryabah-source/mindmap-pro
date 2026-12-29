@@ -121,7 +121,7 @@ async function parseResponse<T>(response: Response): Promise<T> {
 }
 
 function assertRequestId(requestId: string): void {
-  if (!requestId.trim() || requestId.length > 128 || /[\\u0000-\\u001f\\u007f]/.test(requestId)) {
+  if (!requestId.trim() || requestId.length > 128 || /[\u0000-\u001f\u007f]/.test(requestId)) {
     throw new GraphPersistenceError({
       status: 422,
       code: "INVALID_REQUEST_ID",
