@@ -48,8 +48,8 @@ Before using the `supabase-js` `.from()` and `.rpc()` calls, add `mindmap` to th
 A pgTAP starter suite lives at `supabase/tests/001_schema_security.test.sql`. It checks required tables, RLS enablement, security helpers, and direct-write restrictions for audit/revision tables. The suite and migration have not yet been run against a dedicated database.
 
 ## Apply checklist
-1. Confirm a recent backup/PITR recovery point for the Gallery Abah project and verify its exact project ref.
-2. Add `mindmap` to Data API exposed schemas without removing `public`; keep `mindmap_private` unexposed.
+1. Confirm a recent backup/PITR recovery point for the Gallery Abah project and verify project ref `dwgmvwgzyzlvflrubiax`.
+2. Add `mindmap` to Data API exposed schemas without removing `public` or any existing entries; keep `mindmap_private` unexposed.
 3. Run all MindMap Pro migrations and pgTAP tests against an isolated local Supabase stack first.
 4. Review the complete migration diff and confirm it only creates/changes objects under `mindmap` and `mindmap_private` plus required grants.
 5. Apply migrations to the shared project only after backup, migration review, and explicit maintenance approval.
@@ -58,4 +58,4 @@ A pgTAP starter suite lives at `supabase/tests/001_schema_security.test.sql`. It
 8. Run Supabase security/performance advisors and verify Gallery Abah's existing app tables and Auth flows remain unaffected.
 
 ## Current hosted readiness
-The application contains Supabase Auth UI and server-side session handling, authenticated workspace creation, and graph persistence APIs. However, the Vercel project currently has no Supabase environment variables, so hosted registration/login and cloud persistence cannot work until a dedicated project is provisioned and configured. Drafts remain local and device-specific until a user explicitly saves a map to a verified cloud workspace. Collaborative sync is not implemented.
+The application contains Supabase Auth UI and server-side session handling, authenticated workspace creation, and graph persistence APIs. The existing Gallery Abah Supabase project has been verified as active and its existing public tables remain separate. Hosted registration/login and cloud persistence still require Vercel environment configuration, adding `mindmap` to Data API exposed schemas, applying the reviewed migrations after backup, and browser UAT. Drafts remain local and device-specific until a user explicitly saves a map to a verified cloud workspace. Collaborative sync is not implemented.
