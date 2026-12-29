@@ -23,6 +23,17 @@ The local experiment established that:
 
 It did not establish email delivery, callback completion, token replay/expiry handling, or equivalence to the existing PKCE client signup. No production-safe end-to-end implementation is claimed yet.
 
+## Server-only Admin client groundwork
+
+A server-only Supabase Admin client factory now lives in `lib/supabase/admin.ts`. It:
+- imports Next.js `server-only` to prevent accidental Client Component use;
+- requires `SUPABASE_SERVICE_ROLE_KEY` without a public environment prefix;
+- disables session persistence, automatic token refresh, and URL session detection;
+- uses the existing validated shared Supabase URL and the isolated `mindmap` database schema;
+- fails closed when the private key is absent.
+
+This is a credential-safe client factory only. It does not create users, generate confirmation links, send email, or change signup behavior. The browser signup flow remains unchanged until a complete, tested delivery lifecycle is available.
+
 ## Required server flow before release
 
 1. Validate signup input and apply rate limiting / abuse controls.
