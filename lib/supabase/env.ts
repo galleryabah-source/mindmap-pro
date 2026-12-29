@@ -4,7 +4,7 @@ export function getSupabasePublicEnv() {
 
   if (!url || !publishableKey) {
     throw new Error(
-      "Supabase is not configured. Set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY for a dedicated MindMap Pro project.",
+      "Supabase is not configured. Set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY for the shared Gallery Abah Supabase project with the isolated mindmap schema.",
     );
   }
 

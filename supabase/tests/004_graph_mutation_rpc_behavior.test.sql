@@ -9,9 +9,9 @@ values
  ('22222222-2222-4222-8222-222222222222','authenticated','authenticated','rpc-viewer@example.test','',now(),now()),
  ('33333333-3333-4333-8333-333333333333','authenticated','authenticated','rpc-outsider@example.test','',now(),now());
 
-insert into public.workspaces (id,name,slug,created_by)
+insert into mindmap.workspaces (id,name,slug,created_by)
 values ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','RPC Test Workspace','rpc-test-workspace','11111111-1111-4111-8111-111111111111');
-insert into public.workspace_members (workspace_id,user_id,role)
+insert into mindmap.workspace_members (workspace_id,user_id,role)
 values
  ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','11111111-1111-4111-8111-111111111111','owner'),
  ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','22222222-2222-4222-8222-222222222222','viewer');
@@ -20,7 +20,7 @@ select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111'
 set local role authenticated;
 
 select set_config('test.map_id',
-  public.create_map(
+  mindmap.create_map(
     'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
     'RPC Test Map',
     '{"version":1,"title":"RPC Test Map","nodes":[{"id":"root","parentId":null,"position":{"x":0,"y":0},"data":{"label":"Root"}}],"edges":[]}'::jsonb,
@@ -30,13 +30,13 @@ select set_config('test.map_id',
 );
 
 select is(
-  (select revision from public.maps where id=current_setting('test.map_id')::uuid),
+  (select revision from mindmap.maps where id=current_setting('test.map_id')::uuid),
   1,
   'create_map commits revision 1'
 );
 
 select is(
-  public.create_map(
+  mindmap.create_map(
     'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
     'RPC Test Map',
     '{"version":1,"title":"RPC Test Map","nodes":[{"id":"root","parentId":null,"position":{"x":0,"y":0},"data":{"label":"Root"}}],"edges":[]}'::jsonb,
@@ -47,7 +47,7 @@ select is(
 );
 
 select throws_ok(
-  $$select public.create_map(
+  $$select mindmap.create_map(
     'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
     'Changed payload',
     '{"version":1,"title":"Changed payload","nodes":[{"id":"root","parentId":null,"position":{"x":0,"y":0},"data":{"label":"Root"}}],"edges":[]}'::jsonb,
@@ -59,7 +59,7 @@ select throws_ok(
 );
 
 select is(
-  public.save_map_snapshot(
+  mindmap.save_map_snapshot(
     current_setting('test.map_id')::uuid,
     1,
     '{"version":1,"title":"Revision Two","nodes":[{"id":"root","parentId":null,"position":{"x":10,"y":20},"data":{"label":"Root v2"}}],"edges":[]}'::jsonb,
@@ -71,7 +71,7 @@ select is(
 );
 
 select is(
-  public.save_map_snapshot(
+  mindmap.save_map_snapshot(
     current_setting('test.map_id')::uuid,
     1,
     '{"version":1,"title":"Revision Two","nodes":[{"id":"root","parentId":null,"position":{"x":10,"y":20},"data":{"label":"Root v2"}}],"edges":[]}'::jsonb,
@@ -83,7 +83,7 @@ select is(
 );
 
 select throws_ok(
-  $$select public.save_map_snapshot(
+  $$select mindmap.save_map_snapshot(
     current_setting('test.map_id')::uuid,
     1,
     '{"version":1,"title":"Stale write","nodes":[{"id":"root","parentId":null,"position":{"x":0,"y":0},"data":{"label":"Root"}}],"edges":[]}'::jsonb,
@@ -96,7 +96,7 @@ select throws_ok(
 );
 
 select is(
-  public.restore_map_revision(
+  mindmap.restore_map_revision(
     current_setting('test.map_id')::uuid, 1, 2, 'rpc-restore-001'
   ) ->> 'revision',
   '3',
@@ -104,20 +104,20 @@ select is(
 );
 
 select is(
-  (select count(*)::integer from public.map_revisions where map_id=current_setting('test.map_id')::uuid),
+  (select count(*)::integer from mindmap.map_revisions where map_id=current_setting('test.map_id')::uuid),
   3,
   'all committed graph states remain in immutable revision history'
 );
 
 select is(
-  (select count(*)::integer from public.audit_events
+  (select count(*)::integer from mindmap.audit_events
    where resource_id=current_setting('test.map_id')::uuid),
   3,
   'create, save and restore each commit an audit event'
 );
 
 select throws_ok(
-  $$select public.save_map_snapshot(
+  $$select mindmap.save_map_snapshot(
     current_setting('test.map_id')::uuid,
     3,
     '{}'::jsonb,
@@ -130,13 +130,13 @@ select throws_ok(
 );
 
 select is(
-  (select revision from public.maps where id=current_setting('test.map_id')::uuid),
+  (select revision from mindmap.maps where id=current_setting('test.map_id')::uuid),
   3,
   'failed graph validation leaves the current revision unchanged'
 );
 
 select throws_ok(
-  $query$select public.save_map_snapshot(
+  $query$select mindmap.save_map_snapshot(
     current_setting('test.map_id')::uuid, 3,
     '{"version":1,"title":"Duplicate IDs","nodes":[{"id":"root","parentId":null,"position":{"x":0,"y":0},"data":{"label":"Root"}},{"id":"root","parentId":null,"position":{"x":1,"y":1},"data":{"label":"Duplicate"}}],"edges":[]}'::jsonb,
     'duplicate IDs', 'rpc-invalid-duplicate-node'
@@ -146,7 +146,7 @@ select throws_ok(
 );
 
 select throws_ok(
-  $query$select public.save_map_snapshot(
+  $query$select mindmap.save_map_snapshot(
     current_setting('test.map_id')::uuid, 3,
     '{"version":1,"title":"Missing Parent","nodes":[{"id":"root","parentId":null,"position":{"x":0,"y":0},"data":{"label":"Root"}},{"id":"child","parentId":"missing","position":{"x":1,"y":1},"data":{"label":"Child"}}],"edges":[]}'::jsonb,
     'missing parent', 'rpc-invalid-parent'
@@ -156,7 +156,7 @@ select throws_ok(
 );
 
 select throws_ok(
-  $query$select public.save_map_snapshot(
+  $query$select mindmap.save_map_snapshot(
     current_setting('test.map_id')::uuid, 3,
     '{"version":1,"title":"Cycle","nodes":[{"id":"root","parentId":null,"position":{"x":0,"y":0},"data":{"label":"Root"}},{"id":"a","parentId":"b","position":{"x":1,"y":1},"data":{"label":"A"}},{"id":"b","parentId":"a","position":{"x":2,"y":2},"data":{"label":"B"}}],"edges":[]}'::jsonb,
     'cycle', 'rpc-invalid-cycle'
@@ -166,7 +166,7 @@ select throws_ok(
 );
 
 select throws_ok(
-  $query$select public.save_map_snapshot(
+  $query$select mindmap.save_map_snapshot(
     current_setting('test.map_id')::uuid, 3,
     '{"version":1,"title":"Self Link","nodes":[{"id":"root","parentId":null,"position":{"x":0,"y":0},"data":{"label":"Root"}}],"edges":[{"id":"link-self","source":"root","target":"root","type":"cross_link"}]}'::jsonb,
     'self link', 'rpc-invalid-self-link'
@@ -176,7 +176,7 @@ select throws_ok(
 );
 
 select throws_ok(
-  $query$select public.save_map_snapshot(
+  $query$select mindmap.save_map_snapshot(
     current_setting('test.map_id')::uuid, 3,
     '{"version":1,"title":"Duplicate Links","nodes":[{"id":"root","parentId":null,"position":{"x":0,"y":0},"data":{"label":"Root"}},{"id":"child","parentId":"root","position":{"x":1,"y":1},"data":{"label":"Child"}}],"edges":[{"id":"link-a","source":"root","target":"child","type":"cross_link"},{"id":"link-b","source":"child","target":"root","type":"cross_link"}]}'::jsonb,
     'duplicate links', 'rpc-invalid-duplicate-link'
@@ -186,7 +186,7 @@ select throws_ok(
 );
 
 select throws_ok(
-  $query$select public.save_map_snapshot(
+  $query$select mindmap.save_map_snapshot(
     current_setting('test.map_id')::uuid, 3,
     '{"version":1,"title":"Hierarchy ID Collision","nodes":[{"id":"root","parentId":null,"position":{"x":0,"y":0},"data":{"label":"Root"}},{"id":"child","parentId":"root","position":{"x":1,"y":1},"data":{"label":"Child"}}],"edges":[{"id":"hierarchy:root:child","source":"root","target":"child","type":"cross_link"}]}'::jsonb,
     'hierarchy ID collision', 'rpc-invalid-hierarchy-edge-id'
@@ -197,7 +197,7 @@ select throws_ok(
 
 select set_config('request.jwt.claim.sub','22222222-2222-4222-8222-222222222222',true);
 select throws_ok(
-  $$select public.save_map_snapshot(
+  $$select mindmap.save_map_snapshot(
     current_setting('test.map_id')::uuid,
     3,
     '{"version":1,"title":"Viewer write","nodes":[{"id":"root","parentId":null,"position":{"x":0,"y":0},"data":{"label":"Root"}}],"edges":[]}'::jsonb,
@@ -211,7 +211,7 @@ select throws_ok(
 
 select set_config('request.jwt.claim.sub','33333333-3333-4333-8333-333333333333',true);
 select throws_ok(
-  $query$select public.save_map_snapshot(
+  $query$select mindmap.save_map_snapshot(
     current_setting('test.map_id')::uuid,
     3,
     '{"version":1,"title":"Outsider write","nodes":[{"id":"root","parentId":null,"position":{"x":0,"y":0},"data":{"label":"Root"}}],"edges":[]}'::jsonb,

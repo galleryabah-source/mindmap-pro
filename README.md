@@ -4,14 +4,14 @@ MindMap Pro is a web-first visual knowledge workspace designed to grow into Andr
 
 ## Current implementation milestone
 
-The current web foundation includes the responsive mind-map editor, canonical graph commands, undo/redo, local draft recovery, Supabase SSR Auth and session-refresh integration, sign-up/sign-in routes, authenticated workspace creation, graph persistence RPC/API contracts, AI Knowledge Studio and document ingestion. Hosted authentication and cloud persistence still require a dedicated MindMap Pro Supabase project, verified environment configuration and browser UAT.
+The current web foundation includes the responsive mind-map editor, canonical graph commands, undo/redo, local draft recovery, Supabase SSR Auth and session-refresh integration, sign-up/sign-in routes, authenticated workspace creation, graph persistence RPC/API contracts, AI Knowledge Studio and document ingestion. Hosted authentication and cloud persistence use the existing Gallery Abah Supabase project, with MindMap Pro objects isolated in the `mindmap` schema. Vercel environment configuration, Data API schema exposure and browser UAT remain release prerequisites.
 
 ## Technology
 
 - Next.js App Router, React and TypeScript
 - `@xyflow/react` for interactive graph rendering
 - Node.js 22 in CI
-- Supabase PostgreSQL schema, SSR Auth clients, session proxy, authenticated workspace API and graph persistence contracts; hosted Supabase project configuration remains a release prerequisite
+- Supabase PostgreSQL schema, SSR Auth clients, session proxy, authenticated workspace API and graph persistence contracts; shared Supabase project configuration and isolated schema exposure remain release prerequisites
 - Capacitor Android and Tauri Windows packaging planned after shared API/domain contracts stabilize
 
 ## Requirements
@@ -39,9 +39,9 @@ npm run build
 
 ## Security and data notes
 
-- Editor draft persistence is browser-local and device-specific. It is not cloud sync or a backup. Sign-in enables authenticated workspace features only after the dedicated Supabase project is configured.
+- Editor draft persistence is browser-local and device-specific. It is not cloud sync or a backup. Sign-in enables authenticated workspace features only after the shared Supabase project and `mindmap` schema are configured.
 - Do not place Supabase service-role keys, database URLs or other privileged secrets in client code.
-- The initial schema migration is in `supabase/migrations/`; apply it only to a dedicated MindMap Pro project after verifying its project ref.
+- The versioned MindMap Pro migrations are in `supabase/migrations/`; apply them to the verified Gallery Abah shared project only after isolated validation, backup verification, review of the shared Auth trigger change, and explicit approval.
 - Server persistence must use authenticated, server-enforced workspace authorization and versioned migrations.
 - Do not treat the app as production-ready until CI, authorization, persistence/recovery, accessibility, security and backup/restore gates pass.
 
@@ -53,7 +53,7 @@ npm run build
 - [Roadmap](docs/ROADMAP.md)
 - [Supabase foundation](docs/SUPABASE_FOUNDATION.md)
 - [Authentication and first workspace onboarding](docs/AUTHENTICATION_FIRST_WORKSPACE.md)
-- [Database migration](supabase/migrations/202610260001_initial_workspace_map_schema.sql)
+- [Database migration](supabase/migrations/20261229090000_mindmap_schema_foundation.sql)
 - [Map document validator](lib/domain/map-document.ts)
 - [Architecture](docs/ARCHITECTURE.md)
 - [Canonical engine contract](docs/CANONICAL_ENGINE_CONTRACT.md)

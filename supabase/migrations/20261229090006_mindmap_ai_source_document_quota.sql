@@ -2,10 +2,10 @@
 -- Raw file bytes, filenames, hashes and extracted text are deliberately not stored.
 begin;
 
-create table if not exists public.ai_source_document_requests (
+create table if not exists mindmap.ai_source_document_requests (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users(id) on delete cascade,
-  workspace_id uuid not null references public.workspaces(id) on delete cascade,
+  workspace_id uuid not null references mindmap.workspaces(id) on delete cascade,
   request_key text not null check (length(request_key) between 8 and 128),
   usage_date date not null default (timezone('Asia/Jakarta', now()))::date,
   file_bytes integer not null check (file_bytes between 1 and 1000000),
@@ -15,12 +15,12 @@ create table if not exists public.ai_source_document_requests (
 );
 
 create index if not exists ai_source_document_requests_daily_usage_idx
-  on public.ai_source_document_requests (user_id, usage_date, created_at desc);
+  on mindmap.ai_source_document_requests (user_id, usage_date, created_at desc);
 
-alter table public.ai_source_document_requests enable row level security;
-revoke all on public.ai_source_document_requests from public, anon, authenticated;
+alter table mindmap.ai_source_document_requests enable row level security;
+revoke all on mindmap.ai_source_document_requests from public, anon, authenticated;
 
-create or replace function public.reserve_ai_source_document_request(
+create or replace function mindmap.reserve_ai_source_document_request(
   p_workspace_id uuid,
   p_request_key text,
   p_file_bytes integer,
@@ -52,7 +52,7 @@ begin
   end if;
 
   if not exists (
-    select 1 from public.workspace_members wm
+    select 1 from mindmap.workspace_members wm
     where wm.workspace_id = p_workspace_id
       and wm.user_id = v_user_id
       and wm.role in ('owner', 'admin', 'editor')
@@ -65,7 +65,7 @@ begin
   );
 
   if exists (
-    select 1 from public.ai_source_document_requests r
+    select 1 from mindmap.ai_source_document_requests r
     where r.user_id = v_user_id and r.request_key = p_request_key
   ) then
     raise exception 'AI_SOURCE_DOCUMENT_DUPLICATE' using errcode = '23505';
@@ -73,14 +73,14 @@ begin
 
   select count(*)::integer, coalesce(sum(file_bytes), 0)
     into v_request_count, v_byte_count
-  from public.ai_source_document_requests r
+  from mindmap.ai_source_document_requests r
   where r.user_id = v_user_id and r.usage_date = v_usage_date;
 
   if v_request_count >= 10 or v_byte_count + p_file_bytes > 10000000 then
     raise exception 'AI_SOURCE_DOCUMENT_QUOTA_EXCEEDED' using errcode = 'P0001';
   end if;
 
-  insert into public.ai_source_document_requests (
+  insert into mindmap.ai_source_document_requests (
     user_id, workspace_id, request_key, usage_date, file_bytes, file_extension
   ) values (
     v_user_id, p_workspace_id, p_request_key, v_usage_date, p_file_bytes, p_file_extension
@@ -95,11 +95,11 @@ begin
 end;
 $$;
 
-revoke all on function public.reserve_ai_source_document_request(uuid, text, integer, text) from public, anon;
-grant execute on function public.reserve_ai_source_document_request(uuid, text, integer, text) to authenticated;
+revoke all on function mindmap.reserve_ai_source_document_request(uuid, text, integer, text) from public, anon;
+grant execute on function mindmap.reserve_ai_source_document_request(uuid, text, integer, text) to authenticated;
 
-comment on table public.ai_source_document_requests is
+comment on table mindmap.ai_source_document_requests is
   'Minimal metadata-only daily quota ledger for authenticated source document extraction. No raw content or hashes are retained.';
-comment on function public.reserve_ai_source_document_request(uuid, text, integer, text) is
+comment on function mindmap.reserve_ai_source_document_request(uuid, text, integer, text) is
   'Atomically reserves up to 10 source document extractions and 10 MB per user per Asia/Jakarta day for authorized workspace editors.';
 commit;

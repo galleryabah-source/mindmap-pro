@@ -7,6 +7,7 @@ export async function createClient() {
   const { url, publishableKey } = getSupabasePublicEnv();
 
   return createServerClient(url, publishableKey, {
+    db: { schema: "mindmap" },
     cookies: {
       getAll() {
         return cookieStore.getAll();
