@@ -125,6 +125,7 @@ begin
   join mindmap_private.signup_intents i on i.id = o.signup_intent_id
   where o.state = 'pending' and o.next_attempt_at <= pg_catalog.now()
     and o.attempt_count < 12
+    and i.state = 'delivery_pending' and i.auth_user_id is not null
   order by o.next_attempt_at, o.created_at
   limit 1
   for update of o skip locked;
