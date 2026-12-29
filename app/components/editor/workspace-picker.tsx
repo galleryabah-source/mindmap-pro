@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ChevronDown, FilePlus2, FolderOpen, History, LoaderCircle, RefreshCw, RotateCcw, Save } from "lucide-react";
+import { ChevronDown, FilePlus2, FolderOpen, History, LoaderCircle, RefreshCw, RotateCcw, Save, X } from "lucide-react";
 import {
   createGraphPersistenceClient,
   GraphPersistenceError,
@@ -52,6 +52,8 @@ export function WorkspacePicker({
   const [revisions, setRevisions] = useState<Array<{ revision: number; schema_version: number; created_at: string; created_by: string | null; note: string | null }>>([]);
   const [loadingRevisions, setLoadingRevisions] = useState(false);
   const [authenticated, setAuthenticated] = useState<boolean | null>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
 
   const selectedWorkspace = workspaces.find((item) => item.id === workspaceId) ?? null;
 
@@ -271,12 +273,55 @@ export function WorkspacePicker({
     return () => window.clearTimeout(timer);
   }, []);
 
+  useEffect(() => {
+    if (!open) return;
+    const timer = window.setTimeout(() => {
+      const first = dialogRef.current?.querySelector<HTMLElement>(
+        'button:not(:disabled), select:not(:disabled), a[href], input:not(:disabled), textarea:not(:disabled)',
+      );
+      first?.focus();
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [open]);
+
+  const closeDialog = useCallback(() => {
+    setOpen(false);
+    window.setTimeout(() => triggerRef.current?.focus(), 0);
+  }, []);
+
+  const handleDialogKeyDown = useCallback((event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      closeDialog();
+      return;
+    }
+    if (event.key !== "Tab" || !dialogRef.current) return;
+    const focusable = Array.from(dialogRef.current.querySelectorAll<HTMLElement>(
+      'button:not(:disabled), select:not(:disabled), a[href], input:not(:disabled), textarea:not(:disabled)',
+    )).filter((element) => element.getAttribute("aria-hidden") !== "true");
+    if (focusable.length === 0) {
+      event.preventDefault();
+      dialogRef.current.focus();
+      return;
+    }
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  }, [closeDialog]);
+
   const isActiveInWorkspace = Boolean(activeMap && activeMap.workspaceId === workspaceId);
 
   return (
     <div className={styles.root}>
       <button
         id="workspace-picker-trigger"
+        ref={triggerRef}
         type="button"
         className={styles.trigger}
         aria-expanded={open}
@@ -298,12 +343,15 @@ export function WorkspacePicker({
       </button>
 
       {open ? (
-        <div className={styles.popover} role="dialog" aria-label="Pilih workspace dan mind map">
+        <div className={styles.popover} ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="workspace-dialog-title" aria-describedby="workspace-dialog-description" tabIndex={-1} onKeyDown={handleDialogKeyDown}>
           <div className={styles.popoverHeader}>
-            <div><strong>Workspace cloud</strong><small>Pilih workspace untuk melihat mind map.</small></div>
+            <div><strong id="workspace-dialog-title">Workspace cloud</strong><small id="workspace-dialog-description">Pilih workspace untuk melihat mind map.</small></div>
+            <div className={styles.headerActions}>
             <button type="button" className={styles.refresh} onClick={() => void loadWorkspaces()} disabled={loadingWorkspaces || busy} aria-label="Muat ulang workspace">
               {loadingWorkspaces ? <LoaderCircle size={15} className={styles.spin} /> : <RefreshCw size={15} />}
             </button>
+            <button type="button" className={styles.closeDialog} onClick={closeDialog} aria-label="Tutup pemilih workspace"><X size={15} /></button>
+            </div>
           </div>
 
           {loadingWorkspaces ? <p className={styles.state}>Memuat workspace…</p> : null}
