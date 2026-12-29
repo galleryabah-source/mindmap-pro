@@ -88,7 +88,7 @@ A resend is a new, explicitly rate-limited delivery intent linked to the same Au
 9. Retry definitive retryable failures with bounded exponential backoff and jitter. Stop at a configured maximum and move to manual review or a terminal failure state.
 10. Reconcile expired leases and ambiguous provider outcomes before any resend that could duplicate mail.
 
-The Auth Admin API and database cannot participate in one distributed transaction. Identity creation must therefore be recoverable: reconcile the existing signup intent and Auth user ID first; never blindly create another user. If the Auth call succeeded but the process died before saving the ID, use a safe Admin lookup by normalized email and verify trusted app metadata before adopting the identity. If reconciliation cannot prove ownership, stop for manual review rather than guessing.
+The Auth Admin API and database cannot participate in one distributed transaction. Identity creation must therefore be recoverable: reconcile the existing signup intent and Auth user ID first; never blindly create another user. If the Auth call succeeded but the process died before the request handler saved the ID, do not assume an Admin email search is available or sufficient. The preferred candidate is a MindMap-only Auth trigger that binds an opaque signup intent UUID and matching server-generated email HMAC digest to the Auth user inside the same PostgreSQL transaction as the Auth insert. See `signup-auth-intent-atomic-binding.md`. This design is not implemented yet and must pass isolated local-Supabase crash/rollback tests before it replaces the current recovery placeholder. If ownership cannot be proven by a durable binding, stop for manual review rather than guessing.
 
 ## Failure matrix
 
@@ -120,7 +120,7 @@ The Auth Admin API and database cannot participate in one distributed transactio
 1. Select and approve the email provider and confirm its idempotency/reconciliation capabilities.
 2. Define the trusted reverse-proxy adapter and deployment topology for client network identity.
 3. Approve retention, idempotency window, maximum attempts, backoff schedule, and manual-review handling.
-4. Confirm whether an existing Auth identity with trusted MindMap metadata may be adopted during crash recovery.
+4. Prove the Auth-trigger intent-binding recovery design in isolated local Supabase; define a safe manual-review path for pre-existing identities that have no durable intent binding.
 5. Generate the migration skeleton with Supabase CLI, then implement and test only in isolated local/CI Supabase first.
 
 ## Acceptance gates
