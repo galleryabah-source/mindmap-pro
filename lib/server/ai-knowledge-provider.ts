@@ -86,7 +86,6 @@ const responseSchema = {
               additionalProperties: false,
               properties: {
                 quote: { type: "string" },
-                page: { type: ["integer", "null"] },
                 section: { type: ["string", "null"] },
               },
               required: ["quote", "section"],
@@ -195,7 +194,7 @@ export function resolveProviderDraft(
 
 export function buildKnowledgeMessages(input: {
   sourceText: string;
-  extractionMethod: "text" | "manual";
+  extractionMethod: "text" | "ocr" | "manual";
 }): Array<{ role: "system" | "user"; content: string }> {
   const system = [
     "Anda adalah mesin ekstraksi pengetahuan untuk MindMap Pro.",
@@ -223,7 +222,7 @@ export function buildKnowledgeMessages(input: {
 
 export async function generateKnowledgeDraft(
   config: AIKnowledgeConfig,
-  input: { sourceText: string; extractionMethod: "text" | "manual"; sourceId: string },
+  input: { sourceText: string; extractionMethod: "text" | "ocr" | "manual"; sourceId: string; pageSpans?: SourcePageSpan[] },
 ): Promise<AIProviderResult> {
   if (!input.sourceText.trim() || input.sourceText.length > AI_PROVIDER_LIMITS.maxSourceCharacters) {
     throw new AIProviderError("Teks sumber kosong atau melewati batas 50.000 karakter.", "AI_INVALID_OUTPUT", 422);
@@ -290,7 +289,7 @@ export async function generateKnowledgeDraft(
       extractionMethod: input.extractionMethod,
       provider: "vercel-ai-gateway",
       model: actualModel,
-    });
+    }, input.pageSpans);
 
     return {
       draft,
