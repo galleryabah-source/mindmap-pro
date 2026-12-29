@@ -10,6 +10,7 @@ import {
 } from "@/lib/domain/ai-knowledge-draft";
 import type { CanonicalGraph } from "@/lib/domain/graph-commands";
 import type { SourcePageSpan } from "@/lib/domain/source-page-map";
+import { extractScannedPdfInBrowser } from "@/lib/client/ai-pdf-ocr";
 import { AI_EDITOR_HANDOFF_KEY, createAIEditorHandoff } from "@/lib/domain/ai-editor-handoff";
 import styles from "./ai-studio.module.css";
 
@@ -39,7 +40,7 @@ const EXAMPLE_DRAFT = {
 type ValidatedPreview = { draft: KnowledgeDraft; graph: CanonicalGraph };
 type WorkspaceOption = { id: string; name: string };
 type GenerationResponse = { data?: { draft?: unknown; usage?: { model?: string; promptTokens?: number | null; completionTokens?: number | null } }; error?: { message?: string } };
-type SourceDocumentResponse = { data?: { text?: string; metadata?: { fileName: string; mediaType: string; byteSize: number; characterCount: number; pageCount?: number; sha256: string; extractionMethod: "text" | "pdf-text" }; pageSpans?: SourcePageSpan[]; provenanceToken?: string }; error?: { message?: string } };
+type SourceDocumentResponse = { data?: { text?: string; metadata?: { fileName: string; mediaType: string; byteSize: number; characterCount: number; pageCount?: number; sha256?: string; extractionMethod: "text" | "pdf-text" | "ocr"; averageConfidence?: number; lowConfidencePages?: number[]; confidenceSource?: string }; pageSpans?: SourcePageSpan[]; provenanceToken?: string }; error?: { code?: string; message?: string } };
 
 export function AIStudioPanel() {
   const router = useRouter();
@@ -55,7 +56,7 @@ export function AIStudioPanel() {
   const [aiMaxSourceCharacters, setAiMaxSourceCharacters] = useState(50000);
   const [isGenerating, setIsGenerating] = useState(false);
   const [isExtracting, setIsExtracting] = useState(false);
-  const [sourceExtractionMethod, setSourceExtractionMethod] = useState<"text" | "pdf-text" | "manual">("manual");
+  const [sourceExtractionMethod, setSourceExtractionMethod] = useState<"text" | "pdf-text" | "ocr" | "manual">("manual");
   const [sourcePageSpans, setSourcePageSpans] = useState<SourcePageSpan[] | null>(null);
   const [sourceProvenanceToken, setSourceProvenanceToken] = useState<string | null>(null);
   const [sourceDocument, setSourceDocument] = useState<NonNullable<SourceDocumentResponse["data"]>["metadata"] | null>(null);
@@ -144,6 +145,50 @@ export function AIStudioPanel() {
         body: form,
       });
       const payload = await response.json() as SourceDocumentResponse;
+
+      if (!response.ok && payload.error?.code === "PDF_NO_TEXT"
+        && file.name.toLowerCase().endsWith(".pdf") && file.type === "application/pdf") {
+        setNotice("PDF tidak memiliki lapisan teks. Menjalankan OCR Bahasa Indonesia secara lokal di browser...");
+        const ocr = await extractScannedPdfInBrowser(file, (progress) => {
+          const pageText = progress.page > 0
+            ? `Halaman ${progress.page}/${progress.totalPages}`
+            : progress.status;
+          setNotice(`OCR lokal: ${pageText} — ${Math.round(progress.progress * 100)}%`);
+        });
+        const provenanceResponse = await fetch("/api/ai/source-document/ocr-provenance", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Idempotency-Key": crypto.randomUUID(),
+          },
+          body: JSON.stringify({
+            workspaceId,
+            fileName: ocr.metadata.fileName,
+            fileByteSize: ocr.metadata.byteSize,
+            sourceText: ocr.text,
+            pageSpans: ocr.pageSpans,
+          }),
+        });
+        const provenancePayload = await provenanceResponse.json() as SourceDocumentResponse;
+        if (!provenanceResponse.ok || typeof provenancePayload.data?.text !== "string"
+          || !provenancePayload.data.metadata || !provenancePayload.data.provenanceToken) {
+          throw new Error(provenancePayload.error?.message ?? "Provenance hasil OCR tidak dapat diverifikasi.");
+        }
+        setSourceText(provenancePayload.data.text);
+        setSourceExtractionMethod("ocr");
+        setSourceDocument(provenancePayload.data.metadata);
+        setSourcePageSpans(provenancePayload.data.pageSpans ?? null);
+        setSourceProvenanceToken(provenancePayload.data.provenanceToken);
+        setDraftJson("");
+        const lowConfidence = ocr.metadata.lowConfidencePages.length
+          ? ` Halaman dengan confidence di bawah 75: ${ocr.metadata.lowConfidencePages.join(", ")}.`
+          : "";
+        setNotice(
+          `OCR Bahasa Indonesia selesai di browser. Rata-rata confidence ${ocr.metadata.averageConfidence}/100.${lowConfidence} Confidence hanya indikator mesin, bukan verifikasi kebenaran; periksa dan koreksi teks sebelum Generate. File PDF tidak dikirim ke layanan OCR eksternal.`,
+        );
+        return;
+      }
+
       if (!response.ok || typeof payload.data?.text !== "string" || !payload.data.metadata) {
         throw new Error(payload.error?.message ?? "Dokumen tidak dapat diekstrak.");
       }
@@ -250,7 +295,7 @@ export function AIStudioPanel() {
           <select id="ai-workspace" value={workspaceId} onChange={(event) => {
             const nextWorkspaceId = event.target.value;
             setWorkspaceId(nextWorkspaceId);
-            if (sourceExtractionMethod === "pdf-text") {
+            if (sourceExtractionMethod === "pdf-text" || sourceExtractionMethod === "ocr") {
               setSourceExtractionMethod("manual");
               setSourceDocument(null);
               setSourcePageSpans(null);
@@ -302,12 +347,12 @@ export function AIStudioPanel() {
                 }}
               />
             </label>
-            <span>PDF (maks. 4 MB, 100 halaman) · TXT · MD · CSV · TSV (maks. 1 MB) · kuota gabungan 10 MB/hari per pengguna</span>
+            <span>PDF native (maks. 4 MB, 100 halaman); OCR scan lokal (maks. 5 halaman) · TXT · MD · CSV · TSV (maks. 1 MB) · kuota 10 dokumen/hari</span>
           </div>
           {sourceDocument ? (
             <div className={styles.documentMetadata}>
               <FileText size={14} aria-hidden="true" />
-              <span>{sourceDocument.fileName} · {sourceDocument.byteSize.toLocaleString("id-ID")} byte{sourceDocument.pageCount ? ` · ${sourceDocument.pageCount} halaman` : ""} · SHA-256 {sourceDocument.sha256.slice(0, 16)}…</span>
+              <span>{sourceDocument.fileName} · {sourceDocument.byteSize.toLocaleString("id-ID")} byte{sourceDocument.pageCount ? ` · ${sourceDocument.pageCount} halaman` : ""}{sourceDocument.sha256 ? ` · SHA-256 ${sourceDocument.sha256.slice(0, 16)}…` : ""}{sourceDocument.averageConfidence !== undefined ? ` · OCR confidence ${sourceDocument.averageConfidence}/100` : ""}</span>
             </div>
           ) : null}
           <textarea
@@ -329,7 +374,7 @@ export function AIStudioPanel() {
             aria-label="Teks sumber"
           />
           <div className={styles.panelFooter}>
-            <span>{sourceStats.words.toLocaleString("id-ID")} kata · metode sumber: {sourceExtractionMethod === "pdf-text" ? "ekstraksi teks PDF per halaman" : sourceExtractionMethod === "text" ? "ekstraksi file UTF-8" : "input manual"}; AI mengirim teks hanya setelah Generate.</span>
+            <span>{sourceStats.words.toLocaleString("id-ID")} kata · metode sumber: {sourceExtractionMethod === "pdf-text" ? "ekstraksi teks PDF native" : sourceExtractionMethod === "ocr" ? "OCR Bahasa Indonesia di browser" : sourceExtractionMethod === "text" ? "ekstraksi file UTF-8" : "input manual"}; AI mengirim teks hanya setelah Generate.</span>
           </div>
         </div>
 
