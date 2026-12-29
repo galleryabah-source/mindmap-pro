@@ -21,6 +21,7 @@ type WorkspacePickerProps = {
   onOpenMap: (map: CloudMapDocument) => void;
   onMapCreated: (map: CloudMapDocument) => void;
   onMapSaved: (revision: number) => void;
+  onUseLocalDraft: () => void;
 };
 
 const persistence = createGraphPersistenceClient();
@@ -36,6 +37,7 @@ export function WorkspacePicker({
   onOpenMap,
   onMapCreated,
   onMapSaved,
+  onUseLocalDraft,
 }: WorkspacePickerProps) {
   const [open, setOpen] = useState(false);
   const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
@@ -276,7 +278,8 @@ export function WorkspacePicker({
 
           {error ? <p className={styles.error} role="alert">{error}</p> : null}
           {message ? <p className={styles.message} role="status">{message}</p> : null}
-          <div className={styles.footer}><Link href="/dashboard">Kelola workspace</Link><span>Draft lokal tidak otomatis tersinkron.</span></div>
+          {activeMap ? <button type="button" className={styles.secondaryAction} onClick={() => { onUseLocalDraft(); setOpen(false); setMessage(""); setError(""); }}>Kembali ke draft lokal perangkat ini</button> : null}
+          <div className={styles.footer}><Link href="/dashboard">Kelola workspace</Link><span>Draft lokal dan draft kerja cloud disimpan terpisah.</span></div>
         </div>
       ) : null}
     </div>
