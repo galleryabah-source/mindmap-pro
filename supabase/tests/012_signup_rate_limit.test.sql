@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(7);
+select plan(8);
 
 select has_table('mindmap', 'signup_rate_limit_buckets',
   'signup throttle uses a durable database bucket table');
@@ -44,6 +44,13 @@ select is(
   false,
   'sixth hourly attempt for the same email is throttled'
 );
+
+select throws_ok($
+  select mindmap.reserve_signup_rate_limit('not-a-digest',
+    'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
+    'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc')
+$, '22023', 'INVALID_SIGNUP_RATE_LIMIT_KEY',
+  'RPC rejects malformed digest input');
 
 select * from finish();
 rollback;
