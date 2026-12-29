@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useState } from "react";
-import { ChevronDown, FilePlus2, FolderOpen, LoaderCircle, RefreshCw, Save } from "lucide-react";
+import { ChevronDown, FilePlus2, FolderOpen, History, LoaderCircle, RefreshCw, RotateCcw, Save } from "lucide-react";
 import {
   createGraphPersistenceClient,
   GraphPersistenceError,
@@ -48,6 +48,9 @@ export function WorkspacePicker({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [revisions, setRevisions] = useState<Array<{ revision: number; schema_version: number; created_at: string; created_by: string | null; note: string | null }>>([]);
+  const [loadingRevisions, setLoadingRevisions] = useState(false);
   const [authenticated, setAuthenticated] = useState<boolean | null>(null);
 
   const selectedWorkspace = workspaces.find((item) => item.id === workspaceId) ?? null;
@@ -206,6 +209,52 @@ export function WorkspacePicker({
     }
   }
 
+  async function loadRevisionHistory() {
+    if (!activeMap) return;
+    setLoadingRevisions(true);
+    setError("");
+    try {
+      const rows = await persistence.listRevisions(activeMap.id, 30);
+      setRevisions(rows);
+      setHistoryOpen(true);
+    } catch (cause) {
+      setError(cause instanceof GraphPersistenceError ? cause.message : "Riwayat revisi tidak dapat dimuat.");
+    } finally {
+      setLoadingRevisions(false);
+    }
+  }
+
+  async function restoreRevision(sourceRevision: number) {
+    if (!activeMap) return;
+    if (!window.confirm(`Pulihkan revisi ${sourceRevision}? Revisi saat ini tidak dihapus; hasil pemulihan akan menjadi revisi baru.`)) return;
+    setBusy(true);
+    setError("");
+    setMessage("");
+    try {
+      await persistence.restoreRevision({
+        mapId: activeMap.id,
+        sourceRevision,
+        expectedRevision: activeMap.revision,
+        requestId: requestId("restore-map"),
+      });
+      const restored = await persistence.loadMap(activeMap.id);
+      onOpenMap(restored);
+      await loadMaps(workspaceId);
+      const rows = await persistence.listRevisions(activeMap.id, 30);
+      setRevisions(rows);
+      setHistoryOpen(true);
+      setMessage(`Revisi ${sourceRevision} dipulihkan sebagai revisi ${restored.revision}. Riwayat sebelumnya tetap tersimpan.`);
+    } catch (cause) {
+      if (cause instanceof GraphPersistenceError && cause.code === "REVISION_CONFLICT") {
+        setError("Pemulihan dibatalkan karena revisi cloud berubah. Muat ulang mind map terbaru sebelum mencoba lagi.");
+      } else {
+        setError(cause instanceof GraphPersistenceError ? cause.message : "Revisi tidak dapat dipulihkan.");
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
   const isActiveInWorkspace = Boolean(activeMap && activeMap.workspaceId === workspaceId);
 
   return (
@@ -280,10 +329,29 @@ export function WorkspacePicker({
                     Simpan draft ini sebagai mind map cloud
                   </button>
                   {isActiveInWorkspace ? (
-                    <button type="button" className={styles.secondaryAction} onClick={() => void saveCloudMap()} disabled={busy}>
-                      {busy ? <LoaderCircle size={15} className={styles.spin} /> : <Save size={15} />}
-                      Simpan perubahan ke cloud
-                    </button>
+                    <>
+                      <button type="button" className={styles.secondaryAction} onClick={() => void saveCloudMap()} disabled={busy}>
+                        {busy ? <LoaderCircle size={15} className={styles.spin} /> : <Save size={15} />}
+                        Simpan perubahan ke cloud
+                      </button>
+                      <button type="button" className={styles.secondaryAction} onClick={() => void loadRevisionHistory()} disabled={busy || loadingRevisions}>
+                        {loadingRevisions ? <LoaderCircle size={15} className={styles.spin} /> : <History size={15} />}
+                        Riwayat revisi
+                      </button>
+                    </>
+                  ) : null}
+                  {historyOpen && isActiveInWorkspace ? (
+                    <div className={styles.historyPanel} aria-label="Riwayat revisi mind map">
+                      <div className={styles.mapHeading}><strong>Riwayat revisi</strong><button type="button" className={styles.historyClose} onClick={() => setHistoryOpen(false)}>Tutup</button></div>
+                      {revisions.length === 0 ? <p className={styles.state}>Belum ada riwayat revisi.</p> : revisions.map((item) => (
+                        <div className={styles.revisionItem} key={item.revision}>
+                          <div><strong>Revisi {item.revision}</strong><small>{new Date(item.created_at).toLocaleString("id-ID")} · {item.note || "Tanpa catatan"}</small></div>
+                          {item.revision === activeMap.revision ? <span className={styles.currentRevision}>Aktif</span> : (
+                            <button type="button" className={styles.restoreButton} onClick={() => void restoreRevision(item.revision)} disabled={busy} aria-label={`Pulihkan revisi ${item.revision}`}><RotateCcw size={13} /> Pulihkan</button>
+                          )}
+                        </div>
+                      ))}
+                    </div>
                   ) : null}
                 </section>
               ) : null}
