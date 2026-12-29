@@ -35,7 +35,7 @@ The route-level suite invokes the actual Next.js route handlers with a mocked au
 - Revision pagination without returning snapshot payloads.
 - Private no-store response headers and rejection of mismatched RPC map identity.
 
-These tests verify HTTP route behavior and request-to-RPC contracts; they do not replace real Supabase Auth/RLS tenant-isolation tests or a two-session database concurrency race test.
+These mocked route tests verify handler behavior and request-to-RPC contracts. The CI database job additionally starts an isolated local Supabase stack, provisions two users through Supabase Auth, signs them in through the SSR cookie adapter, and calls the production Next.js API server. It verifies owner map creation/listing, cross-tenant list/read isolation, unauthenticated rejection, and cross-origin mutation rejection. The same job runs pgTAP authorization tests and a real two-session PostgreSQL concurrency race. These local integration tests do not replace deployment-specific browser UAT, production cookie/domain configuration checks, or backup/restore validation.
 
 ## Error mapping
 
