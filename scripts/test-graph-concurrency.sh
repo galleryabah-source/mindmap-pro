@@ -30,16 +30,16 @@ values ('$WORKSPACE_ID','$ACTOR_ID','owner');
 SQL
 
 MAP_ID="$(
-  psql "$DB_URL" -X -A -t -v ON_ERROR_STOP=1 -c "
-    set role authenticated;
-    select set_config('request.jwt.claim.sub','$ACTOR_ID',false);
-    select public.create_map(
-      '$WORKSPACE_ID',
-      'Concurrent save race',
-      '{\"version\":1,\"title\":\"Initial\",\"nodes\":[{\"id\":\"root\",\"parentId\":null,\"position\":{\"x\":0,\"y\":0},\"data\":{\"label\":\"Root\"}}],\"edges\":[]}'::jsonb,
-      'race-create-$RUN_SUFFIX'
-    )->>'map_id';
-  " | tail -n 1
+  psql "$DB_URL" -X -A -t -v ON_ERROR_STOP=1 <<SQL | tail -n 1
+set role authenticated;
+select set_config('request.jwt.claim.sub','$ACTOR_ID',false);
+select public.create_map(
+  '$WORKSPACE_ID',
+  'Concurrent save race',
+  '{"version":1,"title":"Initial","nodes":[{"id":"root","parentId":null,"position":{"x":0,"y":0},"data":{"label":"Root"}}],"edges":[]}'::jsonb,
+  'race-create-$RUN_SUFFIX'
+)->>'map_id';
+SQL
 )"
 
 if [[ ! "$MAP_ID" =~ ^[0-9a-fA-F-]{36}$ ]]; then
@@ -56,7 +56,7 @@ set local role authenticated;
 select set_config('request.jwt.claim.sub','$ACTOR_ID',true);
 select public.save_map_snapshot(
   '$MAP_ID', 1,
-  '{\"version\":1,\"title\":\"Writer A\",\"nodes\":[{\"id\":\"root\",\"parentId\":null,\"position\":{\"x\":10,\"y\":10},\"data\":{\"label\":\"Root A\"}}],\"edges\":[]}'::jsonb,
+  '{"version":1,"title":"Writer A","nodes":[{"id":"root","parentId":null,"position":{"x":10,"y":10},"data":{"label":"Root A"}}],"edges":[]}'::jsonb,
   'concurrency writer A',
   'race-writer-a-$RUN_SUFFIX'
 );
@@ -93,7 +93,7 @@ set local role authenticated;
 select set_config('request.jwt.claim.sub','$ACTOR_ID',true);
 select public.save_map_snapshot(
   '$MAP_ID', 1,
-  '{\"version\":1,\"title\":\"Writer B\",\"nodes\":[{\"id\":\"root\",\"parentId\":null,\"position\":{\"x\":20,\"y\":20},\"data\":{\"label\":\"Root B\"}}],\"edges\":[]}'::jsonb,
+  '{"version":1,"title":"Writer B","nodes":[{"id":"root","parentId":null,"position":{"x":20,"y":20},"data":{"label":"Root B"}}],"edges":[]}'::jsonb,
   'concurrency writer B',
   'race-writer-b-$RUN_SUFFIX'
 );
