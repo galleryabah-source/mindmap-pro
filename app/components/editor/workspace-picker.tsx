@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { ChevronDown, FilePlus2, FolderOpen, LoaderCircle, RefreshCw, Save } from "lucide-react";
 import {
   createGraphPersistenceClient,
