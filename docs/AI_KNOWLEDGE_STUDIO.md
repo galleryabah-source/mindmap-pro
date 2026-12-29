@@ -117,7 +117,7 @@ After extraction, the user can review/edit the text. Editing switches provenance
 ### Browser-side Indonesian OCR (UI-03P)
 
 - Engine: `tesseract.js@7.0.0`; Indonesian model: `tessdata_fast/ind.traineddata`, pinned to commit `87416418657359cb625c412a48b6e1d6d41c29bd`.
-- The worker and WASM core are fetched from version-pinned jsDelivr URLs. The Indonesian model is fetched from the same pinned GitHub model revision through jsDelivr. These are runtime asset requests; they do not contain the uploaded PDF or its rendered page images.
+- The PDF.js worker, Tesseract worker and WASM core are fetched from version-pinned jsDelivr URLs. The Indonesian model is fetched from the same pinned GitHub model revision through jsDelivr. These are runtime asset requests; they do not contain the uploaded PDF or its rendered page images.
 - The browser uses PDF.js to render pages to an in-memory canvas, capped at 1,600 pixels on the longest side. Canvas memory is released after each page.
 - OCR is limited to 4 MB per PDF, 5 pages per OCR run, 200,000 extracted UTF-16 code units, and 60 seconds. Split larger scans into separate files.
 - Each page receives a page span, method `ocr`, and Tesseract's page-level confidence score (0–100). Scores below 75 are flagged for review. Confidence is a machine estimate, not a probability of correctness or proof of source authenticity.
