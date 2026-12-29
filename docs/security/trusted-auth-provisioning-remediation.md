@@ -13,7 +13,7 @@ This branch changes the database provisioning decision from client-writable `aut
 
 ## Critical rollout dependency
 
-The existing browser signup currently calls public `supabase.auth.signUp()` and supplies `app_context` in user metadata. It does not set trusted `app_metadata`.
+The legacy browser signup used public `supabase.auth.signUp()` and supplied `app_context` in client-writable user metadata. That path has now been disabled in `app/login/login-form.tsx`; existing password login remains available.
 
 After this trigger change, that current browser signup would be treated as a legacy/default signup and would create a POS profile. Therefore **this migration must not be applied to any shared or production Auth database until the MindMap registration flow is replaced by a tested server-controlled provisioning flow**.
 
@@ -32,7 +32,7 @@ A server-only Supabase Admin client factory now lives in `lib/supabase/admin.ts`
 - uses the existing validated shared Supabase URL and the isolated `mindmap` database schema;
 - fails closed when the private key is absent.
 
-This is a credential-safe client factory only. It does not create users, generate confirmation links, send email, or change signup behavior. The browser signup flow remains unchanged until a complete, tested delivery lifecycle is available.
+This is a credential-safe client factory only. It does not create users, generate confirmation links, send email, or change signup behavior. The browser signup flow is disabled until a complete, tested delivery lifecycle and trusted proxy adapter are available.
 
 ## Required server flow before release
 
@@ -85,3 +85,12 @@ Added `tests/auth-callback.test.ts` to cover:
 - Failed/expired token handling with a same-origin login redirect.
 
 These tests are part of the repository's existing Vitest glob (`tests/**/*.test.ts`). The commit containing them (`aa85bc1e924f9d3f32c4a850b71c39bcf74f5d31`) passed both push-triggered and pull-request-triggered CI, including lint, typecheck, unit tests, production build, dependency audit, pgTAP, authenticated Graph API tenant-isolation integration, and independent two-session graph-save concurrency. This validates the callback unit coverage and existing integration gates; it does not establish a real email-provider delivery lifecycle.
+
+
+## Current isolated branch state (29 Dec 2026)
+
+- Browser signup is disabled; password login remains available.
+- Concrete server-side intent/Auth adapters and outbox worker adapters are present.
+- No signup HTTP route or verified trusted-proxy adapter is present. A raw client-supplied forwarding header is not an acceptable source of network identity.
+- No email provider, scheduler, hosted migration, production environment change, or deployment is configured.
+- Exact-head CI for commit `33269fe363560bba7518e7dcd1a1bc631f5451df` has passed web checks and dependency audit. The PR workflow's database pgTAP and trusted Admin lifecycle steps passed, while the subsequent production build/integration sequence was still running at last observation. Full workflow completion remains required.
