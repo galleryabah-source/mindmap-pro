@@ -57,13 +57,13 @@ begin
     );
   end loop;
 
-  insert into mindmap.signup_rate_limit_buckets
+  insert into mindmap.signup_rate_limit_buckets as bucket
     (dimension, key_hash, window_started_at, hit_count)
   values
     ('email', p_email_hash, v_window, 1)
   on conflict (dimension, key_hash, window_started_at)
   do update set
-    hit_count = least(mindmap.signup_rate_limit_buckets.hit_count + 1, 6),
+    hit_count = least(bucket.hit_count + 1, 6),
     updated_at = now()
   returning hit_count into v_email_count;
 
