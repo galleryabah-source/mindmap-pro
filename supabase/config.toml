@@ -4,8 +4,8 @@ project_id = "mindmap-pro"
 
 [api]
 enabled = true
-schemas = ["public", "graphql_public"]
-extra_search_path = ["public", "extensions"]
+schemas = ["public", "mindmap", "graphql_public"]
+extra_search_path = ["public", "mindmap", "extensions"]
 max_rows = 1000
 
 [db]
