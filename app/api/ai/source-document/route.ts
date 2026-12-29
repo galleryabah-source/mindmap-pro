@@ -158,7 +158,7 @@ export async function POST(request: Request) {
     }
 
     const extracted = extractTextDocument(candidate.name, candidate.type, bytes);
-    const extension = extracted.metadata.fileName.toLowerCase().match(/\\.[a-z0-9]+$/)?.[0];
+    const extension = extracted.metadata.fileName.toLowerCase().match(/\.[a-z0-9]+$/)?.[0];
     if (!extension) return graphProblemResponse(415, "UNSUPPORTED_DOCUMENT", "Ekstensi dokumen tidak didukung.");
 
     const { error: quotaError } = await supabase.rpc("reserve_ai_source_document_request", {
