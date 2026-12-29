@@ -70,6 +70,8 @@ describe("AI knowledge draft validation", () => {
     const secondQuote = "Risiko halaman dua.";
     const start = pageSource.indexOf(secondQuote);
     const draft = validDraft();
+    draft.topics = [draft.topics[0]];
+    draft.edges = [];
     draft.topics[0].sourceReferences[0] = {
       start,
       end: start + secondQuote.length,
