@@ -92,3 +92,17 @@ Supported formats are deliberately limited to UTF-8 `.txt`, `.md`, `.markdown`, 
 The browser may explicitly upload one supported file. After extraction, the user can review/edit the text. Editing switches provenance method to manual input. Source text is sent to the AI provider only after the separate Generate action, and only if the server-side feature flag is enabled.
 
 PDF, DOCX, OCR, archive extraction, macros, embedded objects, cloud storage and background processing are not part of this phase. Do not treat a renamed PDF or binary document as text. A later PDF/OCR phase requires isolated parser execution, decompression limits, malware scanning policy, page-count limits, extraction confidence and page-level citation mapping.
+
+### Workspace authorization and extraction quota
+
+Document extraction is bound to the workspace selected in AI Knowledge Studio:
+- The multipart request includes a workspace ID and an idempotency key.
+- The server resolves the authenticated user and verifies owner/admin/editor membership before extraction.
+- A private `ai_source_document_requests` table records only user ID, workspace ID, request key, Jakarta usage date, byte count, allowed extension and timestamp.
+- Direct client reads/writes to the ledger are revoked; reservation is through a security-definer RPC with a fixed empty search path.
+- A per-user advisory transaction lock enforces at most 10 accepted documents and 10,000,000 aggregate file bytes per Asia/Jakarta day.
+- Duplicate request keys are rejected. Invalid/unsupported files do not reserve quota.
+- The ledger intentionally does not store filenames, SHA-256 hashes, raw bytes or extracted text. SHA-256 is computed and returned to the authenticated caller only.
+- A successful extraction consumes quota even if the client disconnects before receiving the response. This conservative behavior prevents unmetered repeated processing.
+
+The extraction quota is separate from the AI generation quota. Uploading a file does not trigger inference or consume an AI generation request.

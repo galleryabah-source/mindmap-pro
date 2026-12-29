@@ -4,10 +4,12 @@ import {
   AI_SOURCE_DOCUMENT_LIMITS,
 } from "@/lib/server/ai-source-document";
 import {
+  graphDatabaseErrorResponse,
   graphProblemResponse,
   requireAuthenticatedSupabase,
   requireSameOriginMutation,
 } from "@/lib/server/graph-route";
+import { isUuid, parseRequestId } from "@/lib/server/graph-api";
 import { privateJson } from "@/lib/server/private-json";
 
 export const runtime = "nodejs";
@@ -46,16 +48,35 @@ async function readBoundedFormData(request: Request): Promise<FormData> {
   return response.formData();
 }
 
+function mapDocumentQuotaError(error: { code?: string; message?: string }) {
+  if (error.code === "23505" || error.message?.includes("AI_SOURCE_DOCUMENT_DUPLICATE")) {
+    return graphProblemResponse(409, "AI_SOURCE_DOCUMENT_DUPLICATE", "Kunci permintaan unggah sudah pernah digunakan.");
+  }
+  if (error.code === "P0001" || error.message?.includes("AI_SOURCE_DOCUMENT_QUOTA_EXCEEDED")) {
+    return graphProblemResponse(429, "AI_SOURCE_DOCUMENT_QUOTA_EXCEEDED", "Batas unggah harian tercapai: maksimal 10 dokumen dan 10 MB per pengguna per hari.");
+  }
+  if (error.code === "42501") {
+    return graphProblemResponse(403, "AI_SOURCE_DOCUMENT_FORBIDDEN", "Akun tidak memiliki izin pada workspace tujuan.");
+  }
+  return graphDatabaseErrorResponse(error);
+}
+
 export async function POST(request: Request) {
   const originProblem = requireSameOriginMutation(request);
   if (originProblem) return originProblem;
 
   const auth = await requireAuthenticatedSupabase();
   if (!auth.supabase) return auth.response;
+  const supabase = auth.supabase;
 
   const contentType = request.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase();
   if (contentType !== "multipart/form-data") {
     return graphProblemResponse(415, "UNSUPPORTED_MEDIA_TYPE", "Unggah dokumen harus menggunakan multipart/form-data.");
+  }
+
+  const requestKey = parseRequestId(request.headers.get("idempotency-key"));
+  if (!requestKey) {
+    return graphProblemResponse(422, "INVALID_REQUEST_ID", "Header Idempotency-Key wajib diisi (8–128 karakter).");
   }
 
   const declaredLength = Number(request.headers.get("content-length"));
@@ -74,20 +95,53 @@ export async function POST(request: Request) {
   }
 
   const candidate = form.get("file");
+  const workspaceId = form.get("workspaceId");
   if (!(candidate instanceof File)) {
     return graphProblemResponse(422, "FILE_REQUIRED", "Pilih satu dokumen teks untuk diproses.");
+  }
+  if (typeof workspaceId !== "string" || !isUuid(workspaceId)) {
+    return graphProblemResponse(422, "INVALID_WORKSPACE", "Workspace tujuan tidak valid.");
   }
   if (candidate.size > AI_SOURCE_DOCUMENT_LIMITS.maxFileBytes) {
     return graphProblemResponse(413, "DOCUMENT_TOO_LARGE", "Ukuran file maksimal 1 MB.");
   }
 
+  const { data: userData, error: userError } = await supabase.auth.getUser();
+  if (userError || !userData.user) {
+    return graphProblemResponse(401, "AUTH_REQUIRED", "Silakan masuk sebelum mengunggah dokumen.");
+  }
+
+  const { data: membership, error: membershipError } = await supabase
+    .from("workspace_members")
+    .select("role")
+    .eq("workspace_id", workspaceId)
+    .eq("user_id", userData.user.id)
+    .maybeSingle();
+
+  if (membershipError) return graphDatabaseErrorResponse(membershipError);
+  if (!membership || !["owner", "admin", "editor"].includes(membership.role)) {
+    return graphProblemResponse(403, "AI_SOURCE_DOCUMENT_FORBIDDEN", "Hanya owner, admin, atau editor workspace yang dapat mengunggah dokumen.");
+  }
+
   try {
     const bytes = new Uint8Array(await candidate.arrayBuffer());
     const extracted = extractTextDocument(candidate.name, candidate.type, bytes);
+    const extension = extracted.metadata.fileName.toLowerCase().match(/\.[a-z0-9]+$/)?.[0];
+    if (!extension) return graphProblemResponse(415, "UNSUPPORTED_DOCUMENT", "Ekstensi dokumen tidak didukung.");
+
+    const { error: quotaError } = await supabase.rpc("reserve_ai_source_document_request", {
+      p_workspace_id: workspaceId,
+      p_request_key: requestKey,
+      p_file_bytes: bytes.byteLength,
+      p_file_extension: extension,
+    });
+    if (quotaError) return mapDocumentQuotaError(quotaError);
+
     return privateJson({
       data: {
         text: extracted.text,
         metadata: extracted.metadata,
+        quota: { maxDocumentsPerJakartaDay: 10, maxBytesPerJakartaDay: 10000000 },
       },
     });
   } catch (cause) {
