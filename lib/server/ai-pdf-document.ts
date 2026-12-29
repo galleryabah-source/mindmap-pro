@@ -3,7 +3,7 @@ import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 import type { SourcePageSpan } from "@/lib/domain/source-page-map";
 
 export const AI_PDF_LIMITS = {
-  maxFileBytes: 5_000_000,
+  maxFileBytes: 4_000_000,
   maxPages: 100,
   maxTextCharacters: 200_000,
   timeoutMs: 15_000,
@@ -88,7 +88,7 @@ export async function extractPdfDocument(
     throw new PdfDocumentError("Dokumen PDF kosong.", "INVALID_PDF", 422);
   }
   if (bytes.byteLength > AI_PDF_LIMITS.maxFileBytes) {
-    throw new PdfDocumentError("Ukuran PDF melebihi batas 5 MB.", "DOCUMENT_TOO_LARGE", 413);
+    throw new PdfDocumentError("Ukuran PDF melebihi batas 4 MB.", "DOCUMENT_TOO_LARGE", 413);
   }
 
   const header = new TextDecoder("latin1").decode(bytes.slice(0, 1024));
