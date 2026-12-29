@@ -25,7 +25,7 @@ export type SignupServiceDependencies = {
     normalizedEmail: string;
     requestId: string;
   }): Promise<
-    | { kind: "claimed"; intentId: string; leaseToken: string; emailDigest: string }
+    | { kind: "claimed"; intentId: string; leaseToken: string; emailDigest: string; authUserId?: string | null }
     | { kind: "already_active" }
   >;
 
@@ -36,6 +36,7 @@ export type SignupServiceDependencies = {
   ensureUnconfirmedUser(input: {
     email: string;
     password: string;
+    existingUserId?: string;
     appMetadata: {
       app_context: "mindmap-pro";
       mindmap_signup_intent_id: string;
@@ -107,6 +108,7 @@ export async function runTrustedSignup(
   const identity = await dependencies.ensureUnconfirmedUser({
     email: normalizedEmail,
     password: input.password,
+    ...(intent.authUserId ? { existingUserId: intent.authUserId } : {}),
     appMetadata: {
       app_context: "mindmap-pro",
       mindmap_signup_intent_id: intent.intentId,
