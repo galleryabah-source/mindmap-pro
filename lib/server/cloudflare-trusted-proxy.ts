@@ -32,7 +32,7 @@ function canonicalMessage(input: {
 }
 
 /**
- * Verifies a Cloudflare Worker-signed assertion before using CF-Connecting-IP.
+ * Verifies a Cloudflare Worker-signed assertion over the application-owned client identity header.
  *
  * The Worker must overwrite all three assertion headers, not forward
  * caller-supplied values. The origin must not be publicly reachable around
