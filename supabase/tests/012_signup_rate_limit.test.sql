@@ -1,0 +1,49 @@
+begin;
+create extension if not exists pgtap with schema extensions;
+select plan(7);
+
+select has_table('mindmap', 'signup_rate_limit_buckets',
+  'signup throttle uses a durable database bucket table');
+select has_function('mindmap', 'reserve_signup_rate_limit',
+  array['text','text','text'], 'atomic signup reservation RPC exists');
+select ok(pg_catalog.has_function_privilege(
+  'service_role',
+  'mindmap.reserve_signup_rate_limit(text,text,text)',
+  'EXECUTE'
+), 'service_role can reserve signup capacity');
+select ok(not pg_catalog.has_function_privilege(
+  'authenticated',
+  'mindmap.reserve_signup_rate_limit(text,text,text)',
+  'EXECUTE'
+), 'authenticated role cannot reserve signup capacity directly');
+select ok(not pg_catalog.has_function_privilege(
+  'anon',
+  'mindmap.reserve_signup_rate_limit(text,text,text)',
+  'EXECUTE'
+), 'anonymous role cannot reserve signup capacity');
+
+-- Only the trusted server role can call the RPC. Each key below is a synthetic
+-- 64-character HMAC digest; no raw email or network identifier is stored.
+set local role service_role;
+
+select is((
+  select bool_and((mindmap.reserve_signup_rate_limit(
+    'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+    'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
+    'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc'
+  )->>'allowed')::boolean)
+  from generate_series(1,5)
+), true, 'first five hourly attempts for an email are allowed');
+
+select is(
+  (mindmap.reserve_signup_rate_limit(
+    'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+    'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
+    'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc'
+  )->>'allowed')::boolean,
+  false,
+  'sixth hourly attempt for the same email is throttled'
+);
+
+select * from finish();
+rollback;
