@@ -1,6 +1,6 @@
 # ADR: Idempotent Signup and Durable Confirmation Delivery
 
-- Status: Proposed — database adapter and provider implementation pending
+- Status: Intent ledger and atomic Auth binding implemented and validated on isolated branch; durable outbox adapter, signup route, and provider implementation pending
 - Scope: MindMap Pro signup orchestration on the isolated security branch
 - Related: `signup-email-delivery-contract.md`, trusted Supabase Admin lifecycle
 
@@ -88,7 +88,7 @@ A resend is a new, explicitly rate-limited delivery intent linked to the same Au
 9. Retry definitive retryable failures with bounded exponential backoff and jitter. Stop at a configured maximum and move to manual review or a terminal failure state.
 10. Reconcile expired leases and ambiguous provider outcomes before any resend that could duplicate mail.
 
-The Auth Admin API and database do not share an application-level distributed transaction. Identity creation must therefore be recoverable: never blindly create another user. The current implementation is a MindMap-only Auth trigger that binds an opaque signup intent UUID and matching server-generated email HMAC digest to the Auth user inside the same PostgreSQL transaction as the Auth insert. See `signup-auth-intent-atomic-binding.md` and migration `20261229090012_mindmap_signup_intent_binding.sql`. It must pass isolated local-Supabase crash/rollback tests before adoption. If ownership cannot be proven by a durable binding, stop for manual review rather than guessing.
+The Auth Admin API and database do not share an application-level distributed transaction. Identity creation must therefore be recoverable: never blindly create another user. The current implementation is a MindMap-only Auth trigger that binds an opaque signup intent UUID and matching server-generated email HMAC digest to the Auth user inside the same PostgreSQL transaction as the Auth insert. See `signup-auth-intent-atomic-binding.md` and migration `20261229090012_mindmap_signup_intent_binding.sql`. The intent ledger and trigger passed isolated CI migration/pgTAP validation, including binding and rollback assertions. Production adoption still requires the server signup route and durable outbox/delivery implementation. If ownership cannot be proven by a durable binding, stop for manual review rather than guessing.
 
 ## Failure matrix
 
