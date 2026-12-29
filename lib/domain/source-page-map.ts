@@ -2,6 +2,7 @@ export type SourcePageSpan = {
   page: number;
   start: number;
   end: number;
+  empty?: boolean;
 };
 
 export function validateSourcePageSpans(
@@ -22,9 +23,13 @@ export function validateSourcePageSpans(
       || !Number.isSafeInteger(span.start)
       || !Number.isSafeInteger(span.end)
       || (span.start as number) < previousEnd
-      || (span.end as number) <= (span.start as number)
+      || (span.end as number) < (span.start as number)
       || (span.end as number) > sourceText.length
-      || !sourceText.slice(span.start as number, span.end as number).trim()) {
+      || (span.empty === true
+        ? (span.end as number) !== (span.start as number)
+        : (span.end as number) === (span.start as number)
+          || !sourceText.slice(span.start as number, span.end as number).trim())
+      || (span.empty !== undefined && typeof span.empty !== "boolean")) {
       throw new Error(`Rentang halaman ke-${index + 1} tidak valid, tumpang tindih, atau di luar teks sumber.`);
     }
     previousEnd = span.end as number;
@@ -32,6 +37,7 @@ export function validateSourcePageSpans(
       page: span.page as number,
       start: span.start as number,
       end: span.end as number,
+      ...(span.empty === true ? { empty: true } : {}),
     };
   });
 }
