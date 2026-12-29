@@ -131,3 +131,8 @@ The database lifecycle is groundwork only. No provider adapter, worker process, 
 ## Short-lease crash recovery checkpoint
 
 Migration `20261229090014_mindmap_signup_intent_lease_recovery.sql` separates the short claim lease from the longer intent retention expiry. An expired `reserved` or `identity_created` intent can be reclaimed atomically under the email advisory lock with a rotated lease-token digest. When the identity binding already committed, the claim response returns the existing Auth user ID so request orchestration can resume that identity rather than create a duplicate. The new pgTAP regression is `supabase/tests/015_signup_intent_lease_recovery.test.sql`. This remains isolated-branch work pending CI validation.
+
+
+## PostgREST access boundary
+
+The private routines in `mindmap_private` are not part of the exposed Supabase API schema. Migration `20261229090015_mindmap_signup_rpc_api_bridge.sql` adds narrow `mindmap`-schema SECURITY DEFINER wrappers for the signup intent and outbox lifecycle, with EXECUTE granted only to `service_role`. The private schema remains unexposed. Regression coverage is in `supabase/tests/016_signup_rpc_api_bridge.test.sql` and awaits CI.
