@@ -84,6 +84,7 @@ export async function extractScannedPdfInBrowser(
   const timeoutPromise = new Promise<never>((_, reject) => {
     timeoutHandle = setTimeout(() => {
       timedOut = true;
+      if (pdfTaskRef.current) void pdfTaskRef.current.destroy();
       reject(new BrowserPdfOcrError(
         "OCR melewati batas waktu 60 detik. Coba PDF yang lebih ringkas atau resolusi lebih rendah.",
         "OCR_TIMEOUT",
@@ -102,6 +103,10 @@ export async function extractScannedPdfInBrowser(
         stopAtErrors: true,
       });
       pdfTaskRef.current = pdfLoadingTask;
+      if (timedOut) {
+        await pdfLoadingTask.destroy();
+        throw new BrowserPdfOcrError("OCR melewati batas waktu.", "OCR_TIMEOUT");
+      }
       const pdfDocument = await pdfLoadingTask.promise;
 
       if (pdfDocument.numPages < 1 || pdfDocument.numPages > AI_PDF_OCR_LIMITS.maxPages) {
