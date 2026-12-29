@@ -76,8 +76,8 @@ export async function extractScannedPdfInBrowser(
     );
   }
 
-  let pdf: Awaited<ReturnType<typeof import("pdfjs-dist/build/pdf.mjs").getDocument>["promise"]> | null = null;
-  let worker: Awaited<ReturnType<typeof import("tesseract.js").createWorker>> | null = null;
+  let pdf: Awaited<ReturnType<typeof import("pdfjs-dist/legacy/build/pdf.mjs").getDocument>["promise"]> | null = null;
+  const workerRef: { current: Awaited<ReturnType<typeof import("tesseract.js").createWorker>> | null } = { current: null };
   let timeoutHandle: ReturnType<typeof setTimeout> | undefined;
   let timedOut = false;
 
@@ -93,9 +93,9 @@ export async function extractScannedPdfInBrowser(
 
   const processing = (async () => {
     try {
-      const pdfjs = await import("pdfjs-dist/build/pdf.mjs");
+      const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
       pdfjs.GlobalWorkerOptions.workerSrc = new URL(
-        "pdfjs-dist/build/pdf.worker.min.mjs",
+        "pdfjs-dist/legacy/build/pdf.worker.min.mjs",
         import.meta.url,
       ).toString();
 
@@ -114,7 +114,7 @@ export async function extractScannedPdfInBrowser(
       }
 
       const tesseract = await import("tesseract.js");
-      worker = await tesseract.createWorker("ind", 1, {
+      workerRef.current = await tesseract.createWorker("ind", 1, {
         workerPath: "https://cdn.jsdelivr.net/npm/tesseract.js@7.0.0/dist/worker.min.js",
         corePath: "https://cdn.jsdelivr.net/npm/tesseract.js-core@7.0.0",
         langPath: "https://cdn.jsdelivr.net/gh/tesseract-ocr/tessdata_fast@87416418657359cb625c412a48b6e1d6d41c29bd",
@@ -130,7 +130,7 @@ export async function extractScannedPdfInBrowser(
         },
       });
       if (timedOut) {
-        await worker.terminate();
+        await workerRef.current.terminate();
         throw new BrowserPdfOcrError("OCR melewati batas waktu.", "OCR_TIMEOUT");
       }
 
@@ -173,7 +173,7 @@ export async function extractScannedPdfInBrowser(
             canvasContext: context,
             viewport,
           }).promise;
-          const result = await worker.recognize(canvas);
+          const result = await workerRef.current.recognize(canvas);
           const pageText = result.data.text.trim();
           const confidence = Number.isFinite(result.data.confidence)
             ? Math.max(0, Math.min(100, result.data.confidence))
@@ -252,14 +252,14 @@ export async function extractScannedPdfInBrowser(
     return await Promise.race([processing, timeoutPromise]);
   } finally {
     if (timeoutHandle) clearTimeout(timeoutHandle);
-    if (timedOut && worker) {
+    if (timedOut && workerRef.current) {
       try {
-        await worker.terminate();
+        await workerRef.current.terminate();
       } catch {
         // Timeout cleanup must not mask the original OCR error.
       }
-    } else if (worker) {
-      await worker.terminate();
+    } else if (workerRef.current) {
+      await workerRef.current.terminate();
     }
     if (pdf) {
       try {
