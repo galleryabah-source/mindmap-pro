@@ -16,7 +16,7 @@ type Workspace = { id: string; name: string; slug: string };
 
 type WorkspacePickerProps = {
   title: string;
-  graph: CanonicalGraph;
+  graph: CanonicalGraph | null;
   activeMap: Pick<CloudMapDocument, "id" | "workspaceId" | "revision"> | null;
   onOpenMap: (map: CloudMapDocument) => void;
   onMapCreated: (map: CloudMapDocument) => void;
@@ -129,6 +129,10 @@ export function WorkspacePicker({
   }
 
   async function createCloudMap() {
+    if (!graph) {
+      setError("Draft saat ini belum valid sebagai graph canonical. Periksa judul dan struktur topik sebelum membuat mind map cloud.");
+      return;
+    }
     if (!workspaceId) {
       setError("Pilih workspace terlebih dahulu.");
       return;
@@ -155,6 +159,10 @@ export function WorkspacePicker({
   }
 
   async function saveCloudMap() {
+    if (!graph) {
+      setError("Draft saat ini belum valid sebagai graph canonical. Draft lokal tetap dipertahankan.");
+      return;
+    }
     if (!activeMap || activeMap.workspaceId !== workspaceId) {
       setError("Buka mind map cloud pada workspace yang dipilih sebelum menyimpan.");
       return;
@@ -199,6 +207,7 @@ export function WorkspacePicker({
           setMessage("");
         }}
       >
+        id="workspace-picker-trigger"
         <span className={styles.avatar}><FolderOpen size={16} aria-hidden="true" /></span>
         <span className={styles.workspaceCopy}>
           <strong>{selectedWorkspace?.name ?? "Pilih workspace"}</strong>
