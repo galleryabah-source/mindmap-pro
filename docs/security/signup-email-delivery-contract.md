@@ -59,14 +59,23 @@ This is not an enabled HTTP endpoint. The dependency contract deliberately requi
 
 No in-memory limiter, fake production transport, or implicit provider default is supplied. The public browser signup remains unchanged until all adapters and the HTTP route are wired and end-to-end verified.
 
-## Critical Supabase Auth API compatibility finding
+## Verified Supabase Auth Admin lifecycle
 
-Do not wire the current orchestration interfaces directly to `auth.admin.createUser()` followed by `auth.admin.generateLink({ type: "signup" })`. The current Supabase JavaScript reference documents that `generateLink()` itself creates the user for `signup`, `invite`, and `magiclink`; the `data` option maps to client-editable `raw_user_meta_data`, not trusted `app_metadata`. Calling both operations as separate user-creation steps is therefore not a supported signup sequence and cannot satisfy the trusted metadata requirement by itself. See [generateLink reference](https://supabase.com/docs/reference/javascript/auth-admin-generatelink) and [Supabase JS type contract](https://github.com/supabase/supabase-js/blob/master/packages/core/auth-js/src/lib/types.ts).
+The isolated CI proof in `scripts/test-trusted-signup-admin-lifecycle.mjs` passed against the pinned local Supabase Auth stack on commit `81db977bc2224274a2a0d3eb2db83183f0928392`. It establishes this candidate server-side lifecycle:
 
-The current implementation remains dependency-injected groundwork only. Before enabling the endpoint, the signup path must be redesigned and proven against the pinned Supabase Auth stack. A candidate design is a server-created, short-lived, one-time signup-intent record in the non-exposed `mindmap_private` schema. The server supplies an unpredictable intent marker through the Admin `generateLink({ type: "signup", options: { data } })` call; a narrowly scoped `BEFORE INSERT` trigger validates and consumes that marker, and assigns trusted `raw_app_meta_data.app_context = "mindmap-pro"` before the existing shared Auth profile trigger runs. The marker must be bound to a normalized email digest, expire quickly, be single-use, and be impossible to create or consume through `anon` or `authenticated` privileges. The existing `AFTER INSERT` trigger must continue to treat all unmarked or invalid signups as legacy Gallery Abah users.
+1. Call `auth.admin.createUser({ email, password, email_confirm: false, app_metadata: { app_context: "mindmap-pro" } })`. This creates one unconfirmed Auth identity and sets the trusted application context through the Admin API.
+2. For that same existing user, call `auth.admin.generateLink({ type: "magiclink", email })`. Do not call `generateLink({ type: "signup" })` after `createUser`: signup link generation is itself a user-creation flow.
+3. Deliver the returned one-time hashed token/action link using the approved server-side email adapter.
+4. The callback verifies the token hash with the fixed `type: "email"` and cookie-aware server client. The integration proof confirms that this marks the same account's email as verified and preserves `app_metadata.app_context`.
+5. The user can then authenticate using the original password.
 
-This candidate must not be implemented on the shared production project. First prove it in the isolated local Supabase stack, including duplicate/concurrent attempts, expired and replayed markers, rollback behavior, and verification that the Auth-generated confirmation link confirms the intended account. If the trigger-based intent bridge cannot be proven safely, stop and select a supported Auth lifecycle rather than weakening the trust boundary.
+The proof checks identity equality, pending confirmation before verification, confirmed state after verification, trusted metadata before and after confirmation, and password sign-in. It uses only the isolated local Supabase stack and cleans up its test identity. It does not configure or send a real email, enable an HTTP route, or change the hosted project.
 
+This removes the need for the previously proposed signup-intent trigger bridge for this flow. Do not use `generateLink({ type: "signup" })` as a second step after Admin `createUser`; do not use `options.data` / `user_metadata` as an authorization or provisioning source. Keep the server-side `app_metadata` assignment as the sole trusted application-context signal.
+
+The exact-head CI run also passed the migration/pgTAP suite, real authenticated API/tenant-isolation integration, two-session graph concurrency, web lint/typecheck/unit tests/production build, and dependency audit. See [CI run 52496776057](https://github.com/galleryabah-source/mindmap-pro/actions/runs/52496776057).
+
+Remaining work is not the Auth API sequence; it is durable request/idempotency and delivery recovery, resend/cooldown, trusted proxy fingerprint wiring, an approved email provider, and end-to-end route tests. Keep the HTTP signup endpoint disabled until those pieces are implemented and verified.
 ## Duplicate, resend, and recovery behavior
 
 - Duplicate signup attempts must not disclose account existence.
