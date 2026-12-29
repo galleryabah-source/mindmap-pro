@@ -90,7 +90,7 @@ Supported formats and limits:
 
 **Native-text PDF** (`.pdf`):
 - Parser dependency is pinned to `pdfjs-dist@6.5.438` and recorded in `package-lock.json`.
-- Maximum file size: 5,000,000 bytes; maximum 100 pages; maximum extracted text: 200,000 UTF-16 code units; parser deadline: 15 seconds.
+- Maximum file size: 4,000,000 bytes; maximum 100 pages; maximum extracted text: 200,000 UTF-16 code units; parser deadline: 15 seconds.
 - MIME type must be `application/pdf`, and a PDF header must be present in the first 1,024 bytes.
 - PDF.js is used only through its Node display API to extract page text. Evaluation support is disabled, XFA is disabled, and parsing stops at errors. The application does not render the document, execute document actions, follow embedded links, or extract embedded files.
 - Password-protected/encrypted PDFs, malformed PDFs, page-limit violations, timeouts and PDFs with no native text layer are rejected with safe error codes.
@@ -102,7 +102,7 @@ Supported formats and limits:
 - The server computes SHA-256 from uploaded bytes and returns a sanitized filename, MIME type, byte size and character count. PDF metadata also includes page count.
 - Same-origin mutation, authenticated Supabase session and owner/admin/editor workspace membership are required.
 - Responses are private and non-cacheable.
-- Daily quota remains 10 files and 10,000,000 aggregate bytes per user in Asia/Jakarta. The database permits individual files up to 5 MB and only the explicit extension allowlist.
+- Daily quota remains 10 files and 10,000,000 aggregate bytes per user in Asia/Jakarta. The database permits individual files up to 4 MB and only the explicit extension allowlist.
 - Raw file bytes, filenames, hashes and extracted text are not persisted in the quota ledger.
 
 ### Signed PDF page provenance
