@@ -306,6 +306,7 @@ export function AIStudioPanel() {
               setSourceDocument(null);
               setSourcePageSpans(null);
               setSourceProvenanceToken(null);
+              setOcrReviewAcknowledged(false);
             }
           }} disabled={!workspaces.length || isGenerating}>
             {workspaces.length ? workspaces.map((workspace) => (
@@ -381,6 +382,7 @@ export function AIStudioPanel() {
               setSourceDocument(null);
               setSourcePageSpans(null);
               setSourceProvenanceToken(null);
+              setOcrReviewAcknowledged(false);
               setPreview(null);
               setError("");
             }}
