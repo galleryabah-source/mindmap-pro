@@ -34,6 +34,14 @@ jobs:
         run: supabase db start
       - name: Run pgTAP schema and security tests
         run: supabase test db
+      - name: Install PostgreSQL client for independent sessions
+        run: |
+          if ! command -v psql >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y postgresql-client
+          fi
+      - name: Verify real two-session graph save concurrency
+        run: bash scripts/test-graph-concurrency.sh
   dependency-audit:
     name: Dependency security audit
     runs-on: ubuntu-latest
