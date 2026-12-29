@@ -19,14 +19,14 @@ function readProxySecret(): string {
 function canonicalMessage(input: {
   timestamp: string;
   method: string;
-  pathname: string;
+  requestTarget: string;
   clientIp: string;
 }): string {
   return [
     "mindmap-cloudflare-proxy-v1",
     input.timestamp,
     input.method.toUpperCase(),
-    input.pathname,
+    input.requestTarget,
     input.clientIp,
   ].join("\n");
 }
@@ -56,9 +56,10 @@ export function getCloudflareTrustedClientFingerprint(
     throw new Error("Cloudflare proxy assertion has expired.");
   }
 
-  let pathname: string;
+  let requestTarget: string;
   try {
-    pathname = new URL(request.url).pathname;
+    const url = new URL(request.url);
+    requestTarget = url.pathname + url.search;
   } catch {
     throw new Error("Cloudflare proxy request URL is invalid.");
   }
@@ -67,7 +68,7 @@ export function getCloudflareTrustedClientFingerprint(
     .update(canonicalMessage({
       timestamp,
       method: request.method,
-      pathname,
+      requestTarget,
       clientIp,
     }))
     .digest();
