@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { AlertCircle, ArrowDownToLine, CheckCircle2, FileText, LoaderCircle, ShieldCheck, Sparkles, Upload, WandSparkles } from "lucide-react";
 import {
   knowledgeDraftToCanonicalGraph,
@@ -39,7 +40,7 @@ type WorkspaceOption = { id: string; name: string };
 type GenerationResponse = { data?: { draft?: unknown; usage?: { model?: string; promptTokens?: number | null; completionTokens?: number | null } }; error?: { message?: string } };
 type SourceDocumentResponse = { data?: { text?: string; metadata?: { fileName: string; mediaType: string; byteSize: number; characterCount: number; sha256: string; extractionMethod: "text" } }; error?: { message?: string } };
 
-export function AIStudioPanel() {
+export function AIStudioPanel() {\n  const router = useRouter();
   const [sourceText, setSourceText] = useState("");
   const [draftJson, setDraftJson] = useState("");
   const [preview, setPreview] = useState<ValidatedPreview | null>(null);
@@ -195,7 +196,7 @@ export function AIStudioPanel() {
     try {
       const handoff = createAIEditorHandoff(preview.graph);
       window.sessionStorage.setItem(AI_EDITOR_HANDOFF_KEY, JSON.stringify(handoff));
-      window.location.assign("/");
+      router.push("/");
     } catch {
       setError("Draft tidak dapat diteruskan ke editor. Unduh JSON sebagai cadangan.");
     }
