@@ -33,7 +33,7 @@ Do not use a broad wildcard for arbitrary Vercel preview domains in production. 
 
 ## Shared Auth registration boundary
 
-MindMap Pro and Gallery Abah reuse the same Supabase Auth user directory. MindMap Pro registration sends the non-authoritative signup context `app_context: "mindmap-pro"`. The shared `public.handle_new_user()` trigger uses this marker only to avoid creating an unrelated Gallery Abah POS `public.user_profiles` row for MindMap Pro registrations. Signups without this marker retain the legacy Gallery Abah profile-creation behavior.
+MindMap Pro and Gallery Abah reuse the same Supabase Auth user directory. MindMap Pro registration sends the non-authoritative signup context `app_context: "mindmap-pro"`. The shared `public.handle_new_user()` trigger uses this marker only to avoid creating an unrelated Gallery Abah POS `public.user_profiles` row for MindMap Pro registrations. Only the exact `mindmap-pro` marker suppresses POS profile creation; missing or unknown context values retain the legacy Gallery Abah profile-creation behavior. This is a deliberate, narrowly scoped change to a shared `public` trigger function and must be reviewed against the live definition before migration approval.
 
 This signup context is not an authorization claim and must never be used to grant workspace roles, app permissions, or data access. MindMap Pro authorization is enforced exclusively by the `mindmap.workspace_members` membership rows, authenticated RPCs, and RLS. The trigger function's direct EXECUTE privilege is revoked from browser roles. Existing Gallery Abah profiles and Auth users are not rewritten.
 
@@ -52,7 +52,7 @@ This signup context is not an authorization claim and must never be used to gran
 
 The app already contains the Supabase SSR browser/server clients, session-refresh proxy, sign-up/sign-in form, PKCE callback, authenticated workspace API, first-workspace creation UI and sign-out menu. This is an implementation foundation, not proof that the hosted Auth service is configured.
 
-The Vercel project has no Supabase environment variables at the time of the latest check. A dedicated Supabase project and its organization/cost approval are therefore required before real registration or login can work in the hosted app.
+The Vercel project has no Supabase environment variables at the time of the latest check. The existing Gallery Abah Supabase project is the intended Auth provider. Real registration and login in the hosted app still require Vercel environment configuration and an approved, tested schema deployment.
 
 ## Acceptance checklist
 
