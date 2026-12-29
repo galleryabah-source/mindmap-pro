@@ -6,7 +6,7 @@ on:
       - security/dependency-remediation
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   remediate:
@@ -41,12 +41,13 @@ jobs:
         run: npm test
       - name: Production build
         run: npm run build
-      - name: Upload npm-generated remediation files
-        uses: actions/upload-artifact@v4
-        with:
-          name: dependency-remediation-output
-          path: |
-            package.json
-            package-lock.json
-            dependency-audit.json
-          if-no-files-found: error
+      - name: Commit npm-generated manifests after all gates pass
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package.json package-lock.json
+          git rm .github/workflows/dependency-remediation-preview.yml docs/dependency-remediation-preview.md
+          git commit -m "fix(deps): remediate audited vulnerabilities"
+          git push origin HEAD:refs/heads/security/dependency-remediation
