@@ -68,9 +68,24 @@ begin
   where id = p_intent_id
   for update;
 
-  if not found or v_intent.state not in ('identity_created','delivery_pending')
-    or v_intent.auth_user_id is null
-    or v_intent.lease_token_hash <> p_lease_token_hash then
+  if not found or v_intent.auth_user_id is null then
+    raise exception 'SIGNUP_DELIVERY_ENQUEUE_REJECTED' using errcode = '23514';
+  end if;
+
+  -- A committed enqueue is idempotent even after the short identity lease is released.
+  if v_intent.state = 'delivery_pending' then
+    select id into v_outbox_id
+    from mindmap_private.signup_delivery_outbox
+    where signup_intent_id = p_intent_id and purpose = 'email_confirmation';
+    if found then
+      return pg_catalog.jsonb_build_object('kind','enqueued','outbox_id',v_outbox_id);
+    end if;
+  end if;
+
+  if v_intent.state <> 'identity_created'
+    or v_intent.lease_token_hash <> p_lease_token_hash
+    or v_intent.lease_expires_at is null
+    or v_intent.lease_expires_at <= pg_catalog.now() then
     raise exception 'SIGNUP_DELIVERY_ENQUEUE_REJECTED' using errcode = '23514';
   end if;
 
@@ -83,7 +98,7 @@ begin
   where signup_intent_id = p_intent_id and purpose = 'email_confirmation';
 
   update mindmap_private.signup_intents
-  set state = 'delivery_pending', updated_at = pg_catalog.now()
+  set state = 'delivery_pending', lease_expires_at = null, updated_at = pg_catalog.now()
   where id = p_intent_id and state = 'identity_created';
 
   return pg_catalog.jsonb_build_object('kind','enqueued','outbox_id',v_outbox_id);
