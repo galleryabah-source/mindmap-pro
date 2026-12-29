@@ -141,3 +141,10 @@ The private routines in `mindmap_private` are not part of the exposed Supabase A
 ## Concrete server adapter checkpoint
 
 The branch now includes `lib/server/signup-adapters.ts`, a server-only adapter for durable intent claim, trusted Auth identity creation/recovery, and atomic confirmation-outbox enqueue. It uses separate HMAC digests for intent email and request idempotency keys, stores only a SHA-256 digest of the lease token, validates trusted app metadata before resuming an existing Auth identity, and fails closed when identity ownership cannot be proven. The adapter deliberately accepts a client fingerprint only as an injected value; it does not parse browser-supplied forwarding headers. The signup HTTP route remains absent and no email is sent from this request-side adapter. Adapter tests are in `tests/signup-adapters.test.ts`; CI is pending.
+
+
+## Provider-neutral worker orchestration checkpoint
+
+The branch now includes `lib/server/signup-delivery-worker.ts`, a one-item worker orchestration boundary with injected Auth/link/provider/database dependencies. It retrieves the already-bound Auth identity, obtains a transient confirmation URL, and sends using the stable outbox ID as the provider idempotency key and the intent ID as correlation ID. Provider acceptance, definitive retryable rejection, permanent rejection, and ambiguous exceptions are classified separately. An unexpected provider exception is treated as ambiguous; a failure to persist the provider outcome returns without an in-process resend so the database lease-expiry path can move the item to `delivery_unknown`. Preparation failures are retryable because they occur before provider invocation. Regression tests are in `tests/signup-delivery-worker.test.ts`.
+
+This is orchestration only: no provider SDK, provider credentials, scheduled worker runtime, or real email delivery has been configured. Provider selection and deployment remain operator-controlled. CI validation is pending.
