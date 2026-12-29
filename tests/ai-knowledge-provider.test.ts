@@ -113,7 +113,7 @@ describe("server-side AI provider adapter", () => {
       { page: 2, start: pageSource.indexOf("Akhir"), end: pageSource.length },
     ];
     const forgedPage = output();
-    forgedPage.topics[0].sourceReferences[0].page = 999;
+    (forgedPage.topics[0].sourceReferences[0] as { page?: number }).page = 999;
     expect(() => resolveProviderDraft(forgedPage, source, provenance, [
       { page: 1, start: 0, end: source.length },
     ])).toThrow(/tidak valid/i);
