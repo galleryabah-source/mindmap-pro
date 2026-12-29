@@ -57,6 +57,12 @@ begin
     raise exception 'INVALID_SIGNUP_DELIVERY_ENQUEUE' using errcode = '22023';
   end if;
 
+  -- Keep lock order consistent with worker completion: outbox row, then intent.
+  perform 1
+  from mindmap_private.signup_delivery_outbox
+  where signup_intent_id = p_intent_id and purpose = 'email_confirmation'
+  for update;
+
   select * into v_intent
   from mindmap_private.signup_intents
   where id = p_intent_id
