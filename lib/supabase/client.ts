@@ -5,5 +5,5 @@ import { getSupabasePublicEnv } from "./env";
 
 export function createClient() {
   const { url, publishableKey } = getSupabasePublicEnv();
-  return createBrowserClient(url, publishableKey);
+  return createBrowserClient(url, publishableKey, { db: { schema: "mindmap" } });
 }
