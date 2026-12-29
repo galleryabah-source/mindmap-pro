@@ -15,8 +15,11 @@ export default {
     if (!env.MINDMAP_ORIGIN || !env.MINDMAP_PUBLIC_HOST || !env.CLOUDFLARE_PROXY_HMAC_SECRET) {
       return new Response("Proxy is not configured", { status: 503 });
     }
+    if (new TextEncoder().encode(env.CLOUDFLARE_PROXY_HMAC_SECRET).byteLength < 32) {
+      return new Response("Proxy secret is too weak", { status: 503 });
+    }
 
-    const clientIp = request.headers.get("CF-Connecting-IP");
+    const clientIp = request.headers.get("CF-Connecting-IP")?.trim();
     if (!clientIp) return new Response("Proxy identity unavailable", { status: 403 });
 
     const incoming = new URL(request.url);
@@ -72,7 +75,13 @@ export default {
     // Never trust or forward a caller-provided assertion.
     headers.delete("x-mindmap-proxy-timestamp");
     headers.delete("x-mindmap-proxy-signature");
-    headers.set("CF-Connecting-IP", clientIp.trim());
+    // Do not propagate visitor-controlled forwarding headers to the origin.
+    // The signed CF-Connecting-IP assertion is the sole network identity
+    // consumed by the signup route.
+    headers.delete("x-forwarded-for");
+    headers.delete("x-real-ip");
+    headers.delete("true-client-ip");
+    headers.set("CF-Connecting-IP", clientIp);
     headers.set("x-mindmap-proxy-timestamp", timestamp);
     headers.set("x-mindmap-proxy-signature", signature);
     headers.set("x-forwarded-host", incoming.host);
