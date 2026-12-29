@@ -105,3 +105,8 @@ Required database invariants:
 ## Decision
 
 The first implementation is present on the isolated security branch in `20261229090012_mindmap_signup_intent_binding.sql` with pgTAP coverage in `013_signup_intent_binding.test.sql`. It is not accepted until the migration and all rollback, digest-mismatch, duplicate-binding, privilege, and concurrency tests pass against disposable local Supabase. It does not authorize hosted migrations or production changes.
+
+
+## Short-lease crash recovery checkpoint
+
+Migration `20261229090014_mindmap_signup_intent_lease_recovery.sql` separates the short claim lease from the longer intent retention expiry. An expired `reserved` or `identity_created` intent can be reclaimed atomically under the email advisory lock with a rotated lease-token digest. When the identity binding already committed, the claim response returns the existing Auth user ID so request orchestration can resume that identity rather than create a duplicate. The new pgTAP regression is `supabase/tests/015_signup_intent_lease_recovery.test.sql`. This remains isolated-branch work pending CI validation.
