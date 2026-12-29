@@ -142,3 +142,8 @@ This ADR records a design contract and request-side orchestration interface only
 ## Outbox implementation checkpoint
 
 Migration `20261229090013_mindmap_signup_delivery_outbox.sql` implements the private confirmation outbox and service-role RPCs for atomic enqueue, leased worker claim, outcome recording, and explicit reconciliation of ambiguous outcomes. A unique constraint enforces one confirmation-purpose row per signup intent. Worker lease expiry moves the row to `delivery_unknown`, not back to `pending`. This avoids duplicate email delivery after an ambiguous worker crash. The new migration and regression test remain branch-only until CI validates them; concrete worker/provider adapters and the public signup route are still not implemented.
+
+
+## Short-lease crash recovery checkpoint
+
+Migration `20261229090014_mindmap_signup_intent_lease_recovery.sql` separates the short claim lease from the longer intent retention expiry. An expired `reserved` or `identity_created` intent can be reclaimed atomically under the email advisory lock with a rotated lease-token digest. When the identity binding already committed, the claim response returns the existing Auth user ID so request orchestration can resume that identity rather than create a duplicate. The new pgTAP regression is `supabase/tests/015_signup_intent_lease_recovery.test.sql`. This remains isolated-branch work pending CI validation.
