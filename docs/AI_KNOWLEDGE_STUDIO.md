@@ -34,10 +34,10 @@ The adapter uses the documented endpoint `https://ai-gateway.vercel.sh/v1/chat/c
 ## Quotas and audit
 
 The database migration creates a private `ai_generation_requests` ledger:
-- Maximum 3 generation reservations per authenticated user per Asia/Jakarta calendar day.
-- Maximum 300,000 aggregate source characters per user per Asia/Jakarta day.
-- Maximum 200,000 source characters per request.
-- Maximum 6,000 output tokens per request.
+- Maximum 2 generation reservations per authenticated user per Asia/Jakarta calendar day.
+- Maximum 100,000 aggregate source characters per user per Asia/Jakarta day.
+- Maximum 50,000 source characters per AI request (manual validation can still process up to 200,000 characters).
+- Maximum 4,000 output tokens per request.
 - A per-user advisory transaction lock makes quota reservation atomic under concurrent requests.
 - Request keys are unique per user; duplicate keys are rejected.
 - Only owner, admin and editor roles may reserve generation.
@@ -45,7 +45,7 @@ The database migration creates a private `ai_generation_requests` ledger:
 - Ledger stores workspace/user, request key, source character count, status, provider/model, token counts and error code only.
 - Failed requests consume the reserved quota. This conservative rule prevents repeated failures from becoming an unmetered retry path.
 
-These are request/token ceilings, not a guaranteed monetary cost ceiling. Model pricing and provider-side budgets must be configured and reviewed separately before enabling the feature.
+These are conservative pilot request/token ceilings, not a guaranteed monetary cost ceiling. Model pricing and provider-side budgets must be configured and reviewed separately before enabling the feature.
 
 ## Source faithfulness and prompt-injection boundary
 
