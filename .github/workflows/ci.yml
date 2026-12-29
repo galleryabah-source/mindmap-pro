@@ -48,6 +48,8 @@ jobs:
             echo "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=$ANON_KEY"
             echo "SUPABASE_SERVICE_ROLE_KEY=$SERVICE_ROLE_KEY"
           } >> "$GITHUB_ENV"
+      - name: Run disposable Auth provisioning lifecycle experiment
+        run: node scripts/test-auth-provisioning-experiment.mjs
       - name: Run pgTAP schema and security tests
         run: supabase test db
       - name: Build Next.js for authenticated API integration
