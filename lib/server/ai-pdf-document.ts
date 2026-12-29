@@ -106,7 +106,6 @@ export async function extractPdfDocument(
   try {
     loadingTask = getDocument({
       data: bytes,
-      isEvalSupported: false,
       enableXfa: false,
       stopAtErrors: true,
       useSystemFonts: false,
