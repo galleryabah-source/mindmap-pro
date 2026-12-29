@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(22);
+select plan(19);
 
 -- Exercise the real authenticated database role with distinct JWT subjects.
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
