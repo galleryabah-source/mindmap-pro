@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { ChevronDown, FilePlus2, FolderOpen, History, LoaderCircle, RefreshCw, RotateCcw, Save, X } from "lucide-react";
 import {
   createGraphPersistenceClient,
@@ -139,7 +139,7 @@ export function WorkspacePicker({
       const document = await persistence.loadMap(mapId);
       onOpenMap(document);
       setMessage(`“${document.title}” berhasil dibuka dari cloud.`);
-      setOpen(false);
+      closeDialog();
     } catch (cause) {
       setError(cause instanceof GraphPersistenceError ? cause.message : "Mind map tidak dapat dibuka.");
     } finally {
@@ -289,30 +289,10 @@ export function WorkspacePicker({
     window.setTimeout(() => triggerRef.current?.focus(), 0);
   }, []);
 
-  const handleDialogKeyDown = useCallback((event: React.KeyboardEvent<HTMLDivElement>) => {
-    if (event.key === "Escape") {
-      event.preventDefault();
-      closeDialog();
-      return;
-    }
-    if (event.key !== "Tab" || !dialogRef.current) return;
-    const focusable = Array.from(dialogRef.current.querySelectorAll<HTMLElement>(
-      'button:not(:disabled), select:not(:disabled), a[href], input:not(:disabled), textarea:not(:disabled)',
-    )).filter((element) => element.getAttribute("aria-hidden") !== "true");
-    if (focusable.length === 0) {
-      event.preventDefault();
-      dialogRef.current.focus();
-      return;
-    }
-    const first = focusable[0];
-    const last = focusable[focusable.length - 1];
-    if (event.shiftKey && document.activeElement === first) {
-      event.preventDefault();
-      last.focus();
-    } else if (!event.shiftKey && document.activeElement === last) {
-      event.preventDefault();
-      first.focus();
-    }
+  const handleDialogKeyDown = useCallback((event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key !== "Escape") return;
+    event.preventDefault();
+    closeDialog();
   }, [closeDialog]);
 
   const isActiveInWorkspace = Boolean(activeMap && activeMap.workspaceId === workspaceId);
@@ -343,7 +323,7 @@ export function WorkspacePicker({
       </button>
 
       {open ? (
-        <div className={styles.popover} ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="workspace-dialog-title" aria-describedby="workspace-dialog-description" tabIndex={-1} onKeyDown={handleDialogKeyDown}>
+        <div className={styles.popover} ref={dialogRef} role="dialog" aria-labelledby="workspace-dialog-title" aria-describedby="workspace-dialog-description" tabIndex={-1} onKeyDown={handleDialogKeyDown}>
           <div className={styles.popoverHeader}>
             <div><strong id="workspace-dialog-title">Workspace cloud</strong><small id="workspace-dialog-description">Pilih workspace untuk melihat mind map.</small></div>
             <div className={styles.headerActions}>
@@ -424,7 +404,7 @@ export function WorkspacePicker({
 
           {error ? <p className={styles.error} role="alert">{error}</p> : null}
           {message ? <p className={styles.message} role="status">{message}</p> : null}
-          {activeMap ? <button type="button" className={styles.secondaryAction} onClick={() => { onUseLocalDraft(); setOpen(false); setMessage(""); setError(""); }}>Kembali ke draft lokal perangkat ini</button> : null}
+          {activeMap ? <button type="button" className={styles.secondaryAction} onClick={() => { onUseLocalDraft(); closeDialog(); setMessage(""); setError(""); }}>Kembali ke draft lokal perangkat ini</button> : null}
           <div className={styles.footer}><Link href="/dashboard">Kelola workspace</Link><span>Draft lokal dan draft kerja cloud disimpan terpisah.</span></div>
         </div>
       ) : null}
