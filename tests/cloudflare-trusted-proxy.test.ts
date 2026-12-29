@@ -94,6 +94,7 @@ describe("Cloudflare trusted proxy adapter", () => {
 
   it("rejects query-string tampering", () => {
     const signed = signedRequest({ query: "?next=%2Fworkspace" });
+    expect(getCloudflareTrustedClientFingerprint(signed)).toBe(IP);
     const changed = new Request(
       "https://mindmap.example.test/api/auth/signup?next=%2Fadmin",
       signed,
