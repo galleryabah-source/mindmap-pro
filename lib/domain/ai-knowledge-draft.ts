@@ -238,6 +238,12 @@ export function knowledgeDraftToCanonicalGraph(draft: KnowledgeDraft): Canonical
     target: idByDraftId.get(edge.targetDraftId) as string,
     type: "cross_link",
     ...(edge.label ? { label: edge.label } : {}),
+    data: {
+      relation: "cross_link",
+      draftId: edge.draftId,
+      relationType: edge.relationType,
+      confidence: edge.confidence,
+    },
   }));
 
   return assertCanonicalGraph({ version: 1, title: draft.title, nodes, edges });
