@@ -1,6 +1,6 @@
 # ADR Supplement: Atomic Auth Identity-to-Signup Intent Binding
 
-- Status: Implemented on the isolated security branch; local Supabase/pgTAP validation pending
+- Status: Implemented and validated on the isolated security branch; CI run #1239 passed local Supabase migrations, pgTAP, Auth API integration, tenant isolation, and graph concurrency tests
 - Parent: `signup-idempotency-outbox-adr.md`
 - Scope: MindMap Pro signup identity recovery; no production authorization
 
