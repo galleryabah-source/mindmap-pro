@@ -129,6 +129,10 @@ export async function extractScannedPdfInBrowser(
           });
         },
       });
+      if (timedOut) {
+        await worker.terminate();
+        throw new BrowserPdfOcrError("OCR melewati batas waktu.", "OCR_TIMEOUT");
+      }
 
       const textParts: string[] = [];
       const pageSpans: SourcePageSpan[] = [];
