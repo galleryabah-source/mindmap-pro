@@ -1,0 +1,60 @@
+/**
+ * Cloudflare Worker front door for the MindMap Pro origin.
+ *
+ * Required Worker secrets/vars:
+ * - MINDMAP_ORIGIN: private/restricted origin base URL, e.g. https://origin.example.net
+ * - CLOUDFLARE_PROXY_HMAC_SECRET: same random secret as the Next.js origin
+ *
+ * Bind this Worker to the public application hostname. The origin must reject
+ * direct public traffic (firewall/Access allow policy); the signature is an
+ * additional application-layer assertion, not a replacement for origin ACLs.
+ */
+export default {
+  async fetch(request, env) {
+    if (!env.MINDMAP_ORIGIN || !env.CLOUDFLARE_PROXY_HMAC_SECRET) {
+      return new Response("Proxy is not configured", { status: 503 });
+    }
+
+    const clientIp = request.headers.get("CF-Connecting-IP");
+    if (!clientIp) return new Response("Proxy identity unavailable", { status: 403 });
+
+    const incoming = new URL(request.url);
+    const origin = new URL(env.MINDMAP_ORIGIN);
+    const target = new URL(incoming.pathname + incoming.search, origin);
+
+    const timestamp = String(Math.floor(Date.now() / 1000));
+    const canonical = [
+      "mindmap-cloudflare-proxy-v1",
+      timestamp,
+      request.method.toUpperCase(),
+      incoming.pathname,
+      clientIp.trim(),
+    ].join("\n");
+
+    const key = await crypto.subtle.importKey(
+      "raw",
+      new TextEncoder().encode(env.CLOUDFLARE_PROXY_HMAC_SECRET),
+      { name: "HMAC", hash: "SHA-256" },
+      false,
+      ["sign"],
+    );
+    const signatureBytes = new Uint8Array(
+      await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(canonical)),
+    );
+    const signature = Array.from(signatureBytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+
+    const headers = new Headers(request.headers);
+    // Never trust or forward a caller-provided assertion.
+    headers.delete("x-mindmap-proxy-timestamp");
+    headers.delete("x-mindmap-proxy-signature");
+    headers.set("CF-Connecting-IP", clientIp.trim());
+    headers.set("x-mindmap-proxy-timestamp", timestamp);
+    headers.set("x-mindmap-proxy-signature", signature);
+    headers.set("x-forwarded-host", incoming.host);
+    headers.set("x-forwarded-proto", "https");
+
+    const upstream = new Request(target, request);
+    const signedRequest = new Request(upstream, { headers, redirect: "manual" });
+    return fetch(signedRequest);
+  },
+};
