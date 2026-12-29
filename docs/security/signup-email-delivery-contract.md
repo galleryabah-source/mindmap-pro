@@ -38,6 +38,14 @@ The provider adapter must be configured on the server. A missing or invalid conf
 8. Redirect only to a safe same-origin route. Remove token material from the final URL.
 
 
+## Durable signup rate limiting
+
+The database migration `20261229090010_mindmap_signup_rate_limit.sql` adds a shared hourly bucket ledger and a `service_role`-only reservation RPC. It enforces the current conservative defaults: 5 attempts per HMACed email key/hour, 20 per HMACed trusted network key/hour, and 1,000 globally/hour. The transaction takes advisory locks in deterministic key order, increments all three buckets atomically, and returns the retry interval. These are fixed hourly windows, not a sliding-window guarantee.
+
+The server adapter in `lib/server/signup-rate-limiter.ts` HMACs identifiers with the independent `SIGNUP_RATE_LIMIT_HMAC_SECRET` before calling the RPC. The database stores only 64-character digests; it never receives raw email addresses or network identifiers. The secret must contain at least 32 bytes and is server-only. Missing configuration, malformed RPC output, or database errors fail closed. The network fingerprint must come from a deployment-configured trusted proxy adapter; do not derive it from an arbitrary client-supplied `x-forwarded-for` header.
+
+Regression coverage is in `supabase/tests/012_signup_rate_limit.test.sql` and `tests/signup-rate-limiter.test.ts`. The HTTP route remains disabled until the trusted proxy identity source and all other production adapters are wired and end-to-end tested.
+
 ## Signup orchestration groundwork
 
 The dependency-injected orchestration is implemented in `lib/server/signup-service.ts` with regression tests in `tests/signup-service.test.ts`. It enforces the sequence: durable attempt reservation, server-assigned trusted app metadata, confirmation-link generation, email delivery, and durable delivery-outcome recording. It returns a generic accepted result for account-creation and delivery failures to avoid disclosing account existence or provider details.
