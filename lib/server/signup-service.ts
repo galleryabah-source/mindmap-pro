@@ -1,9 +1,5 @@
 import type { SignupInput } from "./signup-input";
 
-export type SignupDeliveryResult =
-  | { accepted: true; providerMessageId?: string }
-  | { accepted: false; retryable: boolean; errorCode: string };
-
 export type SignupUser = {
   id: string;
   email: string;
@@ -11,35 +7,48 @@ export type SignupUser = {
 
 export type SignupServiceDependencies = {
   /**
-   * Must be backed by a durable, atomic store shared by all app instances.
-   * A process-local Map is explicitly not an acceptable implementation.
+   * Durable abuse-control reservation shared by all application instances.
+   * This is deliberately separate from the idempotency ledger below.
    */
   reserveAttempt(input: {
     normalizedEmail: string;
     clientFingerprint: string;
     requestId: string;
   }): Promise<{ allowed: true } | { allowed: false; retryAfterSeconds: number }>;
-  createUnconfirmedUser(input: {
+
+  /**
+   * Atomically claims or finds the active signup intent. The adapter must
+   * persist only a keyed digest of normalizedEmail, never the raw address.
+   * A duplicate active intent must not create another identity or outbox row.
+   */
+  claimSignupIntent(input: {
+    normalizedEmail: string;
+    requestId: string;
+  }): Promise<
+    | { kind: "claimed"; intentId: string; leaseToken: string }
+    | { kind: "already_active" }
+  >;
+
+  /**
+   * Must be crash-recoverable: reconcile an existing MindMap identity before
+   * attempting creation, and never blindly create a second Auth user.
+   */
+  ensureUnconfirmedUser(input: {
     email: string;
     password: string;
     appMetadata: { app_context: "mindmap-pro" };
   }): Promise<{ user: SignupUser | null; errorCode?: string }>;
-  generateConfirmationLink(input: {
+
+  /**
+   * One database transaction must persist the Auth user ID, advance the
+   * intent, and insert one idempotent delivery outbox row. No email is sent
+   * from the request path. The lease token is checked atomically.
+   */
+  completeIntentAndEnqueueDelivery(input: {
+    intentId: string;
+    leaseToken: string;
     userId: string;
-    email: string;
-    redirectTo: string;
-  }): Promise<{ actionLink: string | null; errorCode?: string }>;
-  deliverConfirmationEmail(input: {
-    recipient: string;
-    confirmationUrl: string;
-    correlationId: string;
-  }): Promise<SignupDeliveryResult>;
-  recordDeliveryOutcome(input: {
-    userId: string;
-    correlationId: string;
-    status: "sent" | "pending" | "failed";
-    providerMessageId?: string;
-    errorCode?: string;
+    requestId: string;
   }): Promise<void>;
 };
 
@@ -48,19 +57,19 @@ export type SignupServiceResult =
   | { kind: "rate_limited"; retryAfterSeconds: number };
 
 /**
- * Orchestrates the trusted signup lifecycle.
+ * Request-side signup orchestration only. Email delivery belongs to a
+ * separately leased outbox worker, never to this request handler.
  *
- * This service deliberately has no default adapters. Production wiring must
- * provide a durable limiter, Supabase Admin operations, durable delivery
- * state, and an approved email transport. Public responses never disclose
- * whether an email already exists or expose provider/Auth errors.
+ * Public responses do not disclose whether an email already has an account
+ * or expose provider/Auth errors. Concrete adapters are intentionally absent
+ * until durable database functions, identity recovery, and provider policy
+ * are implemented and tested.
  */
 export async function runTrustedSignup(
   input: SignupInput,
   context: {
     requestId: string;
     clientFingerprint: string;
-    confirmationRedirect: string;
   },
   dependencies: SignupServiceDependencies,
 ): Promise<SignupServiceResult> {
@@ -73,53 +82,41 @@ export async function runTrustedSignup(
   });
 
   if (!reservation.allowed) {
+    const retry = Number.isFinite(reservation.retryAfterSeconds)
+      ? Math.floor(reservation.retryAfterSeconds)
+      : 3600;
     return {
       kind: "rate_limited",
-      retryAfterSeconds: Math.max(1, Math.min(3600, Math.floor(reservation.retryAfterSeconds))),
+      retryAfterSeconds: Math.max(1, Math.min(3600, retry)),
     };
   }
 
-  const created = await dependencies.createUnconfirmedUser({
+  const intent = await dependencies.claimSignupIntent({
+    normalizedEmail,
+    requestId: context.requestId,
+  });
+
+  if (intent.kind === "already_active") {
+    return { kind: "accepted" };
+  }
+
+  const identity = await dependencies.ensureUnconfirmedUser({
     email: normalizedEmail,
     password: input.password,
     appMetadata: { app_context: "mindmap-pro" },
   });
 
-  // Do not expose account existence or internal Auth errors.
-  if (!created.user) {
+  // Keep the public response generic. A durable adapter must leave the intent
+  // recoverable so a later request/worker can reconcile this boundary.
+  if (!identity.user) {
     return { kind: "accepted" };
   }
 
-  const link = await dependencies.generateConfirmationLink({
-    userId: created.user.id,
-    email: created.user.email,
-    redirectTo: context.confirmationRedirect,
-  });
-
-  if (!link.actionLink) {
-    await dependencies.recordDeliveryOutcome({
-      userId: created.user.id,
-      correlationId: context.requestId,
-      status: "pending",
-      errorCode: link.errorCode ?? "CONFIRMATION_LINK_UNAVAILABLE",
-    });
-    return { kind: "accepted" };
-  }
-
-  const delivery = await dependencies.deliverConfirmationEmail({
-    recipient: created.user.email,
-    confirmationUrl: link.actionLink,
-    correlationId: context.requestId,
-  });
-
-  await dependencies.recordDeliveryOutcome({
-    userId: created.user.id,
-    correlationId: context.requestId,
-    status: delivery.accepted ? "sent" : delivery.retryable ? "pending" : "failed",
-    ...(delivery.accepted && delivery.providerMessageId
-      ? { providerMessageId: delivery.providerMessageId }
-      : {}),
-    ...(!delivery.accepted ? { errorCode: delivery.errorCode } : {}),
+  await dependencies.completeIntentAndEnqueueDelivery({
+    intentId: intent.intentId,
+    leaseToken: intent.leaseToken,
+    userId: identity.user.id,
+    requestId: context.requestId,
   });
 
   return { kind: "accepted" };
