@@ -144,7 +144,8 @@ export function resolveProviderDraft(
       throw new AIProviderError("Struktur topik hasil model tidak valid.", "AI_INVALID_OUTPUT", 502);
     }
     const sourceReferences = candidate.sourceReferences.map((reference) => {
-      if (!isRecord(reference) || typeof reference.quote !== "string" || !reference.quote.trim()) {
+      if (!isRecord(reference) || typeof reference.quote !== "string" || !reference.quote.trim()
+        || (reference.page !== undefined && reference.page !== null)) {
         throw new AIProviderError("Kutipan sumber hasil model tidak valid.", "AI_INVALID_OUTPUT", 502);
       }
       const start = sourceText.indexOf(reference.quote);
