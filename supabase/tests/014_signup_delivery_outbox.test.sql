@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(29);
+select plan(31);
 
 select has_table('mindmap_private','signup_delivery_outbox','private confirmation outbox exists');
 select has_function('mindmap_private','enqueue_signup_confirmation',array['uuid','text','uuid'],'atomic enqueue RPC exists');
@@ -114,6 +114,28 @@ select is((select count(*)::integer from mindmap_private.signup_delivery_outbox
 select is((select count(*)::integer from mindmap_private.signup_delivery_outbox
   where state='delivery_unknown'),0,'reconciled delivery no longer remains ambiguous');
 select ok(not pg_catalog.has_function_privilege('anon','mindmap_private.resolve_unknown_signup_confirmation(uuid,text,text)','EXECUTE'),'anonymous role cannot resolve provider outcomes');
+
+-- Exhausted attempts must not violate the pending-attempt constraint during
+-- operator reconciliation. Even confirmed provider absence requires manual review.
+update mindmap_private.signup_delivery_outbox
+set state='delivery_unknown', attempt_count=12
+where id='50000000-0000-4000-8000-000000000003';
+update mindmap_private.signup_intents
+set state='delivery_unknown'
+where id='30000000-0000-4000-8000-000000000002';
+set local role service_role;
+select is(
+  mindmap_private.resolve_unknown_signup_confirmation(
+    '50000000-0000-4000-8000-000000000003','not_accepted','provider_absence_confirmed'
+  )->>'kind',
+  'manual_review','exhausted delivery cannot re-enter pending even after provider absence evidence'
+);
+reset role;
+select is(
+  (select state from mindmap_private.signup_delivery_outbox
+   where id='50000000-0000-4000-8000-000000000003'),
+  'manual_review','exhausted delivery remains in manual review'
+);
 
 select * from finish();
 rollback;
