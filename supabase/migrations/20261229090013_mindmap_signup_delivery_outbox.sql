@@ -120,8 +120,8 @@ begin
   where o.state = 'pending' and o.next_attempt_at <= pg_catalog.now()
     and o.attempt_count < 12
   order by o.next_attempt_at, o.created_at
-  for update of o skip locked
-  limit 1;
+  limit 1
+  for update of o skip locked;
 
   if not found then
     return pg_catalog.jsonb_build_object('kind','empty');
