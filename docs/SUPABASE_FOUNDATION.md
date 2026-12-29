@@ -4,14 +4,14 @@
 This milestone defines the canonical relational schema, Supabase SSR browser/server clients, session refresh proxy, sign-up/sign-in and PKCE callback, authenticated workspace API, and first-workspace creation flow. The deployment reuses the existing `galleryabah` Supabase project, but all MindMap Pro application tables, RPCs, and helper functions are isolated in the dedicated `mindmap` and `mindmap_private` PostgreSQL schemas. Existing `public` objects are not renamed, altered, or reused.
 
 ## Schema
-Migration `supabase/migrations/202610260001_initial_workspace_map_schema.sql` creates the `mindmap` and `mindmap_private` namespaces and defines all MindMap Pro objects inside them:
+Migration `supabase/migrations/20261229090000_mindmap_schema_foundation.sql` creates the `mindmap` and `mindmap_private` namespaces and defines all MindMap Pro objects inside them:
 - `workspaces` and `workspace_members`
 - `maps`, `topics` (canonical hierarchy via `parent_id`), and `map_edges` (cross-links only)
 - Topic and cross-link IDs are text identifiers scoped by `map_id`, matching the canonical graph contract (`root`, `topic-...`, `link-...`); composite keys prevent collisions between maps
 - A partial unique index prevents more than one root topic per map; an undirected unique index rejects reversed duplicate cross-links
 - Immutable-identity triggers prevent changing map IDs/workspace ownership, topic IDs/map scope, and cross-link IDs/map scope through ordinary UPDATE statements; explicit audited transfer workflows are required for any future ownership transfer.
 - immutable-by-policy `map_revisions`
-- additive migration `202611010001_workspace_identity_guard.sql` prevents updates to workspace `id`, `created_by`, and `created_at` while leaving workspace name/slug and lifecycle fields available to authorized owners/admins
+- additive migration `20261229090001_mindmap_workspace_identity_guard.sql` prevents updates to workspace `id`, `created_by`, and `created_at` while leaving workspace name/slug and lifecycle fields available to authorized owners/admins
 - restricted-read `audit_events`
 - workspace membership/role helpers and authenticated `create_workspace` RPC
 - RLS policies, query indexes and a cycle-prevention trigger that serializes parent changes per map
