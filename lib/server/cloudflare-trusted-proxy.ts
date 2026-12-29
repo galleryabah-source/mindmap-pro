@@ -63,7 +63,7 @@ async function digestBoundedRequestBody(request: Pick<Request, "clone">): Promis
 /**
  * Verifies a Cloudflare Worker-signed assertion over the application-owned client identity header.
  *
- * The Worker must overwrite all three assertion headers, not forward
+ * The Worker must overwrite all signed assertion headers, not forward
  * caller-supplied values. The origin must not be publicly reachable around
  * that Worker; enforce this separately with an origin firewall/Access policy.
  */
