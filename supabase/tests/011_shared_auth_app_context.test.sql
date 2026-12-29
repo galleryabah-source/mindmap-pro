@@ -2,6 +2,14 @@ begin;
 create extension if not exists pgtap with schema extensions;
 select plan(5);
 
+create table if not exists public.user_profiles (
+  id uuid primary key,
+  email text,
+  display_name text,
+  role text,
+  active boolean
+);
+
 select has_function('public', 'handle_new_user', array[]::text[], 'shared Auth profile trigger function remains installed');
 select has_trigger('auth', 'users', 'on_auth_user_created', 'shared Auth profile trigger remains installed');
 select ok(not has_function_privilege('authenticated', 'public.handle_new_user()', 'EXECUTE'), 'authenticated users cannot invoke the profile trigger function directly');
