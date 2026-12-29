@@ -25,7 +25,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function safeFileName(value: string): string {
   return value.split(/[\\/]/).pop()
-    ?.replace(/[\\u0000-\\u001f\\u007f]/g, "")
+    ?.replace(/[\u0000-\u001f\u007f]/g, "")
     .trim()
     .slice(0, 120) ?? "";
 }
