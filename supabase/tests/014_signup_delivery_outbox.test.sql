@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(27);
+select plan(28);
 
 select has_table('mindmap_private','signup_delivery_outbox','private confirmation outbox exists');
 select has_function('mindmap_private','enqueue_signup_confirmation',array['uuid','text','uuid'],'atomic enqueue RPC exists');
@@ -98,7 +98,7 @@ reset role;
 select is((select state from mindmap_private.signup_delivery_outbox
   where id='50000000-0000-4000-8000-000000000003'),'pending','retryable outcome returns delivery to pending');
 select is((select state from mindmap_private.signup_intents
-  where id='30000000-0000-4000-8000-000000000002'),'pending','intent state follows retryable delivery outcome');
+  where id='30000000-0000-4000-8000-000000000002'),'delivery_pending','intent state follows retryable delivery outcome');
 select is((select attempt_count from mindmap_private.signup_delivery_outbox
   where id='50000000-0000-4000-8000-000000000003'),2,'attempt count increments on each worker claim');
 select is((select count(*)::integer from mindmap_private.signup_delivery_outbox
