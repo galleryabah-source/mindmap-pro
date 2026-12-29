@@ -96,7 +96,7 @@ export async function POST(request: NextRequest) {
 
   let clientFingerprint: string;
   try {
-    clientFingerprint = getCloudflareTrustedClientFingerprint(request);
+    clientFingerprint = await getCloudflareTrustedClientFingerprint(request);
   } catch {
     return json({ error: "REQUEST_REJECTED" }, 403);
   }
