@@ -12,6 +12,7 @@ const TIMESTAMP = "1798542000";
 function signedRequest(overrides: {
   method?: string;
   pathname?: string;
+  query?: string;
   ip?: string;
   timestamp?: string;
   secret?: string;
@@ -88,6 +89,16 @@ describe("Cloudflare trusted proxy adapter", () => {
 
     const changedMethod = new Request(original, { method: "PUT" });
     expect(() => getCloudflareTrustedClientFingerprint(changedMethod))
+      .toThrow("Cloudflare proxy signature is invalid.");
+  });
+
+  it("rejects query-string tampering", () => {
+    const signed = signedRequest({ query: "?next=%2Fworkspace" });
+    const changed = new Request(
+      "https://mindmap.example.test/api/auth/signup?next=%2Fadmin",
+      signed,
+    );
+    expect(() => getCloudflareTrustedClientFingerprint(changed))
       .toThrow("Cloudflare proxy signature is invalid.");
   });
 
