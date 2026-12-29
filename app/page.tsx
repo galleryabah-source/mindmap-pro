@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps } from "react";
+import Link from "next/link";
 import {
   Background,
   BackgroundVariant,
@@ -551,7 +552,7 @@ export default function HomePage() {
         <div className="rail-section-label">{outlineOpen ? "WORKSPACE" : "WS"}</div>
         <nav className="rail-nav">
           <button className="rail-link active" onClick={() => document.getElementById("workspace-picker-trigger")?.click()}><FolderOpen size={17} /><span>Semua mind map</span></button>
-          <button className="rail-link" disabled title="Template belum tersedia"><LayoutTemplate size={17} /><span>Template</span><span className="new-pill">SEGERA</span></button>
+          <Link className="rail-link" href="/templates"><LayoutTemplate size={17} /><span>Template</span></Link>
           <button className="rail-link" disabled title="AI Knowledge Studio belum tersedia"><Sparkles size={17} /><span>AI Knowledge Studio</span><span className="new-pill">SEGERA</span></button>
         </nav>
         <div className="rail-section-label rail-section-spaced">DRAFT PERANGKAT INI</div>
