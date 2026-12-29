@@ -88,7 +88,10 @@ describe("POST /api/auth/signup", () => {
       body: JSON.stringify({ email: "person@example.test", password: "correct-horse-42", role: "admin" }),
     }) as never);
     expect(extra.status).toBe(400);
-    expect(mocks.fingerprint).not.toHaveBeenCalled();
+    // Proxy assertion is checked before the body is consumed; invalid payload
+    // must still be rejected before any signup orchestration is invoked.
+    expect(mocks.fingerprint).toHaveBeenCalledOnce();
+    expect(mocks.runSignup).not.toHaveBeenCalled();
   });
 
   it("rejects requests without a valid Cloudflare assertion", async () => {
