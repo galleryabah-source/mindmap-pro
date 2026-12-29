@@ -77,7 +77,6 @@ export function verifySourceProvenanceToken(input: {
   sourceText: string;
   now?: number;
 }): SourcePageSpan[] {
-  const secret = getSecret();
   if (typeof input.token !== "string" || input.token.length > 20_000) {
     throw new SourceProvenanceError(
       "Token provenance dokumen tidak valid.",
@@ -86,6 +85,7 @@ export function verifySourceProvenanceToken(input: {
     );
   }
 
+  const secret = getSecret();
   const parts = input.token.split(".");
   if (parts.length !== 2 || !parts[0] || !parts[1]) {
     throw new SourceProvenanceError(
