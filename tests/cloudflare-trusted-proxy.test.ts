@@ -32,7 +32,7 @@ function signedRequest(overrides: {
     .update(canonical)
     .digest("hex");
   const headers = new Headers({
-    "cf-connecting-ip": ip,
+    "x-mindmap-client-ip": ip,
     "x-mindmap-proxy-timestamp": timestamp,
     "x-mindmap-proxy-signature": signature,
   });
