@@ -27,7 +27,7 @@ function mapQuotaError(error: { code?: string; message?: string }) {
     return graphProblemResponse(409, "AI_REQUEST_DUPLICATE", "Kunci permintaan sudah pernah digunakan. Buat permintaan baru jika ingin menjalankan generasi ulang.");
   }
   if (error.code === "P0001" || error.message?.includes("AI_QUOTA_EXCEEDED")) {
-    return graphProblemResponse(429, "AI_QUOTA_EXCEEDED", "Batas harian AI tercapai: maksimal 3 permintaan dan 300.000 karakter sumber per pengguna per hari.");
+    return graphProblemResponse(429, "AI_QUOTA_EXCEEDED", "Batas harian AI tercapai: maksimal 2 permintaan dan 100.000 karakter sumber per pengguna per hari.");
   }
   if (error.code === "42501") {
     return graphProblemResponse(403, "AI_FORBIDDEN", "Akun tidak memiliki izin untuk menggunakan AI pada workspace ini.");
@@ -85,7 +85,7 @@ export async function POST(request: Request) {
       || body.value.sourceText.trim().length === 0
       || body.value.sourceText.length > AI_PROVIDER_LIMITS.maxSourceCharacters
       || (body.value.extractionMethod !== "text" && body.value.extractionMethod !== "manual")) {
-      return graphProblemResponse(422, "INVALID_AI_INPUT", "Workspace, teks sumber, atau metode ekstraksi tidak valid. Batas teks sumber 200.000 karakter.");
+      return graphProblemResponse(422, "INVALID_AI_INPUT", "Workspace, teks sumber, atau metode ekstraksi tidak valid. Batas teks sumber 50.000 karakter untuk generasi AI.");
     }
 
     const { data: userData, error: userError } = await supabase.auth.getUser();
