@@ -31,7 +31,6 @@ import {
   LayoutTemplate,
   Menu,
   Moon,
-  MoreHorizontal,
   Plus,
   Search,
   Settings2,
@@ -77,6 +76,7 @@ export default function HomePage() {
   const [notice, setNotice] = useState("");
   const [activeCloudMap, setActiveCloudMap] = useState<Pick<CloudMapDocument, "id" | "workspaceId" | "revision"> | null>(null);
   const importInputRef = useRef<HTMLInputElement>(null);
+  const activeCloudMapId = activeCloudMap?.id ?? null;
 
   useEffect(() => {
     const handle = window.setTimeout(() => {
@@ -126,7 +126,7 @@ export default function HomePage() {
     const handle = window.setTimeout(() => {
       try {
         const payload = serializeMapDocument(title, nodes, edges);
-        const targetKey = activeCloudMap ? `${CLOUD_DRAFT_PREFIX}:${activeCloudMap.id}` : STORAGE_KEY;
+        const targetKey = activeCloudMapId ? `${CLOUD_DRAFT_PREFIX}:${activeCloudMapId}` : STORAGE_KEY;
         window.localStorage.setItem(targetKey, payload);
         window.localStorage.removeItem(LEGACY_STORAGE_KEY);
         setSaveState("saved");
@@ -136,7 +136,7 @@ export default function HomePage() {
       }
     }, 350);
     return () => window.clearTimeout(handle);
-  }, [nodes, edges, title, ready, restoreSafe, activeCloudMap?.id]);
+  }, [nodes, edges, title, ready, restoreSafe, activeCloudMapId]);
 
   const copyPageLink = useCallback(async () => {
     try {
