@@ -19,7 +19,27 @@ export default {
     if (!clientIp) return new Response("Proxy identity unavailable", { status: 403 });
 
     const incoming = new URL(request.url);
-    const origin = new URL(env.MINDMAP_ORIGIN);
+    let origin;
+    try {
+      origin = new URL(env.MINDMAP_ORIGIN);
+    } catch {
+      return new Response("Proxy origin is invalid", { status: 503 });
+    }
+
+    // The Worker must forward to a distinct HTTPS origin, never loop back to
+    // its public hostname or downgrade the signed assertion in transit.
+    if (
+      origin.protocol !== "https:" ||
+      origin.username ||
+      origin.password ||
+      origin.search ||
+      origin.hash ||
+      origin.pathname !== "/" ||
+      origin.host === incoming.host
+    ) {
+      return new Response("Proxy origin is not an allowed HTTPS origin", { status: 503 });
+    }
+
     const target = new URL(incoming.pathname + incoming.search, origin);
 
     const timestamp = String(Math.floor(Date.now() / 1000));
