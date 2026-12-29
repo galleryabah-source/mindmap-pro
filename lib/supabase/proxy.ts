@@ -15,7 +15,12 @@ export async function updateSession(request: NextRequest) {
     return new NextResponse("Invalid Supabase configuration", { status: 500 });
   }
 
-  if (parsedUrl.protocol !== "https:" && parsedUrl.hostname !== "localhost") {
+  const isLoopbackHost =
+    parsedUrl.hostname === "localhost" ||
+    parsedUrl.hostname === "127.0.0.1" ||
+    parsedUrl.hostname === "[::1]";
+
+  if (parsedUrl.protocol !== "https:" && !isLoopbackHost) {
     return new NextResponse("Supabase URL must use HTTPS", { status: 500 });
   }
 
