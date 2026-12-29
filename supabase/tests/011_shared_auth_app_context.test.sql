@@ -1,9 +1,10 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(4);
+select plan(5);
 
 select has_function('public', 'handle_new_user', array[]::text[], 'shared Auth profile trigger function remains installed');
 select has_trigger('auth', 'users', 'on_auth_user_created', 'shared Auth profile trigger remains installed');
+select ok(not has_function_privilege('authenticated', 'public.handle_new_user()', 'EXECUTE'), 'authenticated users cannot invoke the profile trigger function directly');
 
 insert into auth.users (id, aud, role, email, encrypted_password, raw_user_meta_data, created_at, updated_at)
 values ('dddddddd-0000-4000-8000-000000000004','authenticated','authenticated','mindmap-user@example.test','',
