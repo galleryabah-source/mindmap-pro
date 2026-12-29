@@ -134,7 +134,7 @@ export function validateKnowledgeDraft(input: unknown, sourceText: string, pageS
       label: candidate.label,
       explanation: candidate.explanation,
       sourceReferences: candidate.sourceReferences.map((reference) =>
-        assertSourceReference(reference, sourceText, candidate.draftId as string)),
+        assertSourceReference(reference, sourceText, candidate.draftId as string, pageSpans)),
     };
   });
 
