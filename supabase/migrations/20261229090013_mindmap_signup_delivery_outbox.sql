@@ -62,7 +62,7 @@ begin
   where id = p_intent_id
   for update;
 
-  if not found or v_intent.state <> 'identity_created'
+  if not found or v_intent.state not in ('identity_created','delivery_pending')
     or v_intent.auth_user_id is null
     or v_intent.lease_token_hash <> p_lease_token_hash then
     raise exception 'SIGNUP_DELIVERY_ENQUEUE_REJECTED' using errcode = '23514';
