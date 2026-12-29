@@ -230,3 +230,14 @@ Required Worker configuration:
 - `CLOUDFLARE_PROXY_HMAC_SECRET`: high-entropy secret shared with the origin verifier.
 
 These are deployment instructions only. No Worker route, secret, DNS, firewall, or origin setting has been changed.
+
+
+### Cloudflare Worker forwarding trust refinement
+
+The Worker reads the edge-provided `CF-Connecting-IP` on the incoming request, then removes visitor-IP/forwarding headers before creating the origin request. It forwards the selected value in the application-owned `x-mindmap-client-ip` header and signs that value with the request target, method, and timestamp. The origin verifier reads only `x-mindmap-client-ip`; it does not trust `CF-Connecting-IP`, `X-Forwarded-For`, `X-Real-IP`, or `True-Client-IP` on the origin request.
+
+This avoids depending on Cloudflare's rewriting of `CF-Connecting-IP` for Worker subrequests. Cloudflare documents that same-zone Worker subrequests derive `CF-Connecting-IP` from `x-real-ip`, which a Worker script can alter; visitor IP headers must therefore not be treated as authentication credentials. The signed custom header is still only trustworthy when the origin path is restricted to this Worker and the HMAC secret remains private.
+
+Operational rule: route the public hostname directly through this Worker, and do not place another same-zone Worker in front that mutates `x-real-ip`. Prefer a Cloudflare Tunnel for a private self-hosted origin, with direct public origin access blocked. For a public HTTPS origin, use dedicated per-hostname/zone Authenticated Origin Pulls (mTLS) and still retain the HMAC check. Cloudflare IP allowlisting alone is not proof that traffic came through this specific zone/Worker.
+
+The Worker now also rejects a missing or weak (under 32-byte) HMAC secret and strips incoming `CF-Connecting-IP`, `X-Forwarded-For`, `X-Real-IP`, and `True-Client-IP` before forwarding. Worker runtime tests exercise forged header replacement, exact host binding, HMAC signature construction, weak-secret rejection, and insecure/looping origin rejection.
