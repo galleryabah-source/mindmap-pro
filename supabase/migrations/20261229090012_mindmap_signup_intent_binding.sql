@@ -10,7 +10,7 @@ create table if not exists mindmap_private.signup_intents (
   state text not null default 'reserved'
     check (state in ('reserved', 'identity_created', 'delivery_pending', 'sending',
       'sent', 'delivery_unknown', 'manual_review', 'failed_permanent', 'confirmed', 'expired')),
-  auth_user_id uuid unique references auth.users(id) on delete set null,
+  auth_user_id uuid unique references auth.users(id) on delete restrict,
   expires_at timestamptz not null,
   created_at timestamptz not null default pg_catalog.now(),
   updated_at timestamptz not null default pg_catalog.now(),
