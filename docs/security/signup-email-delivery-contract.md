@@ -197,3 +197,19 @@ Configuration:
 - Do not expose the HMAC secret in browser variables, source control, or logs.
 
 The Worker file is a deployment artifact only; it has not been deployed or bound to a production hostname. The verifier is not yet wired into an HTTP signup route. Direct-origin bypass protection, actual Cloudflare account configuration, and end-to-end request verification remain release gates. Do not enable signup until those are independently verified.
+
+
+## Gated Cloudflare-verified signup route
+
+A server-side route now exists at `POST /api/auth/signup`. It is intentionally disabled unless `MINDMAP_SIGNUP_ENABLED=true`; the example environment keeps it set to `false`.
+
+Before the feature flag can be enabled in any environment:
+- `MINDMAP_PUBLIC_APP_ORIGIN` must be set to the exact canonical browser origin.
+- `CLOUDFLARE_PROXY_HMAC_SECRET` must be a fresh random secret shared only between Worker and origin.
+- The public hostname must route through the Worker and direct origin access must be blocked by an independently enforced origin restriction.
+- `SIGNUP_RATE_LIMIT_HMAC_SECRET`, `SIGNUP_INTENT_HMAC_SECRET`, Supabase Admin credentials, migrations, and the delivery worker/provider must be configured and validated.
+- Staging end-to-end tests must verify valid signed requests, invalid signatures, replay/expiry behavior, direct-origin bypass denial, generic account responses, rate limiting, and outbox delivery.
+
+The route enforces exact Origin matching, JSON-only input, a 16 KiB body limit, strict email/password-only input, Cloudflare HMAC verification, durable rate limiting, and generic public responses. It generates the request ID on the server and never accepts role, tenant, workspace, app context, or redirect from the caller.
+
+The endpoint is code-complete for isolated testing only. It has not been enabled, deployed, or connected to a public hostname. No claim is made that the Cloudflare origin restriction has been configured; that remains an infrastructure gate.
