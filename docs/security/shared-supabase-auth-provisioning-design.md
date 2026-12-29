@@ -107,3 +107,15 @@ Run only against the ephemeral Supabase stack started by CI or a disposable loca
 7. Capture sanitized assertions and logs only; never persist access tokens, refresh tokens, service-role keys, or email confirmation tokens in CI artifacts.
 
 If the Admin-created-user flow cannot preserve a supported email-confirmation lifecycle, evaluate an alternative server-mediated design rather than auto-confirming accounts or weakening the existing confirmation policy.
+
+
+## Disposable Auth experiment added to CI
+
+The branch now contains `scripts/test-auth-provisioning-experiment.mjs`, executed immediately after the isolated local Supabase stack starts and its disposable credentials are exported. It performs and reports:
+
+- Public `signUp()` with browser-controlled `user_metadata.app_context`, including whether a session is issued before email confirmation.
+- Admin `createUser()` with server-supplied `app_metadata.app_context`, with email confirmation deliberately disabled, followed by an Admin read-back assertion.
+- An observational `generateLink({ type: 'signup' })` attempt for that already-created unconfirmed identity. The script reports success, presence of an action link / hashed token, or a sanitized API error; it does not claim the flow is supported merely because a link is generated.
+- Cleanup of every created test identity in the disposable local Auth instance.
+
+This experiment is intentionally non-production and does not send real email. It establishes API behavior and metadata persistence, not end-to-end mailbox delivery, browser callback correctness, or the trigger's production provisioning semantics. Those remain separate release gates. Results must be reviewed from the exact-head CI run before drawing a design conclusion.
