@@ -118,3 +118,69 @@ export async function processNextSignupConfirmation(
       return { kind: "delivery_unknown", outboxId: claim.outboxId };
   }
 }
+
+
+export type SignupDeliveryBatchResult = {
+  processed: number;
+  sent: number;
+  retryScheduled: number;
+  failedPermanent: number;
+  deliveryUnknown: number;
+  outcomeRecordingFailed: number;
+  stoppedBecause: "empty" | "limit";
+};
+
+/**
+ * Bounded batch runner for a scheduler/container invocation. It never runs
+ * forever: the caller chooses a strict upper bound and owns scheduling.
+ */
+export async function processSignupConfirmationBatch(
+  dependencies: SignupDeliveryWorkerDependencies,
+  redirectTo: string,
+  maxItems: number,
+): Promise<SignupDeliveryBatchResult> {
+  if (!Number.isInteger(maxItems) || maxItems < 1 || maxItems > 50) {
+    throw new Error("Signup delivery batch size must be an integer between 1 and 50.");
+  }
+
+  const result: SignupDeliveryBatchResult = {
+    processed: 0,
+    sent: 0,
+    retryScheduled: 0,
+    failedPermanent: 0,
+    deliveryUnknown: 0,
+    outcomeRecordingFailed: 0,
+    stoppedBecause: "limit",
+  };
+
+  for (let index = 0; index < maxItems; index += 1) {
+    const item = await processNextSignupConfirmation(dependencies, redirectTo);
+    if (item.kind === "empty") {
+      result.stoppedBecause = "empty";
+      break;
+    }
+
+    result.processed += 1;
+    switch (item.kind) {
+      case "sent":
+        result.sent += 1;
+        break;
+      case "retry_scheduled":
+        result.retryScheduled += 1;
+        break;
+      case "failed_permanent":
+        result.failedPermanent += 1;
+        break;
+      case "delivery_unknown":
+        result.deliveryUnknown += 1;
+        break;
+      case "outcome_recording_failed":
+        result.outcomeRecordingFailed += 1;
+        // Stop after an uncertain persistence failure; do not claim more work
+        // in the same invocation while the previous lease remains unresolved.
+        return result;
+    }
+  }
+
+  return result;
+}
