@@ -256,7 +256,10 @@ export function WorkspacePicker({
   }
 
   const loadWorkspacesRef = useRef(loadWorkspaces);
-  loadWorkspacesRef.current = loadWorkspaces;
+
+  useEffect(() => {
+    loadWorkspacesRef.current = loadWorkspaces;
+  }, [loadWorkspaces]);
 
   useEffect(() => {
     const requestedWorkspaceId = new URLSearchParams(window.location.search).get("workspaceId");
