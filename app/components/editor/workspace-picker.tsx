@@ -80,8 +80,24 @@ export function WorkspacePicker({
       );
       setAuthenticated(true);
       setWorkspaces(rows);
-      setWorkspaceId((current) => rows.some((item) => item.id === current) ? current : "");
-      setMaps([]);
+      const requestedId = new URLSearchParams(window.location.search).get("workspaceId");
+      const nextId = rows.some((item) => item.id === requestedId)
+        ? requestedId as string
+        : rows.some((item) => item.id === workspaceId) ? workspaceId : "";
+      setWorkspaceId(nextId);
+      if (nextId) {
+        setLoadingMaps(true);
+        try {
+          setMaps(await persistence.listMaps(nextId));
+        } catch (cause) {
+          setError(cause instanceof GraphPersistenceError ? cause.message : "Daftar mind map tidak dapat dimuat.");
+          setMaps([]);
+        } finally {
+          setLoadingMaps(false);
+        }
+      } else {
+        setMaps([]);
+      }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Workspace tidak dapat dimuat.");
     } finally {
@@ -101,6 +117,11 @@ export function WorkspacePicker({
     } finally {
       setLoadingMaps(false);
     }
+  }, []);
+
+  useEffect(() => {
+    const requestedWorkspaceId = new URLSearchParams(window.location.search).get("workspaceId");
+    if (requestedWorkspaceId) setOpen(true);
   }, []);
 
   useEffect(() => {
