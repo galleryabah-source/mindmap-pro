@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(14);
+select plan(15);
 
 select has_table('mindmap_private', 'signup_intents',
   'private durable signup intent ledger exists');
@@ -8,6 +8,8 @@ select has_function('mindmap_private', 'claim_signup_intent',
   array['uuid','text','text','text','integer'], 'service-side intent claim function exists');
 select has_trigger('auth', 'users', 'mindmap_bind_signup_intent',
   'MindMap-only Auth intent binding trigger exists');
+select ok(pg_catalog.has_schema_privilege('service_role', 'mindmap_private', 'USAGE'),
+  'service_role has schema usage only to invoke the controlled RPC');
 select ok(pg_catalog.has_function_privilege(
   'service_role',
   'mindmap_private.claim_signup_intent(uuid,text,text,text,integer)',
@@ -21,6 +23,8 @@ select ok(not pg_catalog.has_function_privilege(
 select ok(not pg_catalog.has_table_privilege(
   'service_role', 'mindmap_private.signup_intents', 'SELECT'
 ), 'service_role has no direct ledger table read access');
+
+set local role service_role;
 
 select is(
   mindmap_private.claim_signup_intent(
