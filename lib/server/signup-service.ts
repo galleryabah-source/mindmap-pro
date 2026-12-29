@@ -115,7 +115,7 @@ export async function runTrustedSignup(
   await dependencies.recordDeliveryOutcome({
     userId: created.user.id,
     correlationId: context.requestId,
-    status: delivery.accepted ? "sent" : "pending",
+    status: delivery.accepted ? "sent" : delivery.retryable ? "pending" : "failed",
     ...(delivery.accepted && delivery.providerMessageId
       ? { providerMessageId: delivery.providerMessageId }
       : {}),
