@@ -66,6 +66,21 @@ describe("POST /api/auth/signup", () => {
     expect(mocks.fingerprint).not.toHaveBeenCalled();
   });
 
+  it("rejects oversized streamed bodies before buffering the complete payload", async () => {
+    const oversized = new Request("https://mindmap.example.test/api/auth/signup", {
+      method: "POST",
+      headers: {
+        origin: "https://mindmap.example.test",
+        "content-type": "application/json",
+      },
+      body: " ".repeat(16 * 1024 + 1),
+    });
+    const response = await POST(oversized as never);
+    expect(response.status).toBe(413);
+    expect(mocks.fingerprint).not.toHaveBeenCalled();
+    expect(mocks.runSignup).not.toHaveBeenCalled();
+  });
+
   it("rejects unsupported content types and invalid payload fields", async () => {
     const unsupported = await POST(request({ contentType: "text/plain" }) as never);
     expect(unsupported.status).toBe(415);
