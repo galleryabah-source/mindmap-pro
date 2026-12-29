@@ -24,7 +24,11 @@ function validDraft() {
         parentDraftId: "goals",
         label: "Indikator",
         explanation: "Gunakan indikator untuk memantau hasil.",
-        sourceReferences: [],
+        sourceReferences: [{
+          start: sourceText.indexOf("Risiko perlu dipantau secara berkala."),
+          end: sourceText.indexOf("Risiko perlu dipantau secara berkala.") + "Risiko perlu dipantau secara berkala.".length,
+          quote: "Risiko perlu dipantau secara berkala.",
+        }],
       },
     ],
     edges: [{

@@ -112,6 +112,7 @@ export function validateKnowledgeDraft(input: unknown, sourceText: string): Know
       || !boundedString(candidate.label, 2_000, true)
       || !boundedString(candidate.explanation, AI_DRAFT_LIMITS.explanationCharacters)
       || !Array.isArray(candidate.sourceReferences)
+      || candidate.sourceReferences.length < 1
       || candidate.sourceReferences.length > 30) {
       throw new Error(`Struktur topik draft ke-${index + 1} tidak valid.`);
     }

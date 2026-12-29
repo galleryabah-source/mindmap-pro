@@ -2,65 +2,75 @@
 
 ## Delivery status
 
-This milestone implements the provider-independent validation and review boundary. It does **not** call an AI provider and does not claim that AI generation is enabled. The UI accepts a structured draft produced by a future server-side provider adapter, validates its source references, and exports only an explicitly accepted canonical document.
+The provider-independent review boundary and a server-side Vercel AI Gateway adapter are implemented. The adapter is **disabled by default**. No provider credentials or model selection are committed, and no hosted environment is enabled by this change.
 
-## Pipeline boundary
+## End-to-end pipeline
 
-1. Source text is supplied by the user or a trusted extraction stage.
-2. A future server-side adapter receives bounded input and returns the structured `KnowledgeDraft` contract.
-3. `validateKnowledgeDraft` validates the entire response before any graph conversion.
-4. Every source reference must be an exact substring of the extracted source at its declared character offsets. Page and section are optional metadata and are never inferred by the validator.
-5. Hierarchy references must resolve and form an acyclic forest beneath the implicit canonical root.
-6. Cross-links must resolve to known topics, have valid confidence values, and cannot duplicate an undirected pair.
-7. The user reviews warnings and provenance, then explicitly downloads the accepted MindMap Pro v2 document.
-8. The user imports the accepted document into the editor. This stage does not write to cloud persistence or modify an existing draft.
+1. An authenticated workspace owner, admin, or editor selects a workspace and supplies source text.
+2. The browser sends source text only after an explicit Generate action, with a unique `Idempotency-Key`.
+3. The server verifies same-origin mutation, session identity, workspace membership, source bounds, feature flag and server-only provider configuration.
+4. The database atomically reserves a daily quota before any paid provider request.
+5. The server adapter calls the documented Vercel AI Gateway Chat Completions endpoint with strict JSON Schema output, a fixed timeout, and a fixed output-token ceiling.
+6. The server resolves each exact quotation to character offsets in the original source. A quotation that is not an exact substring rejects the entire response.
+7. The full `KnowledgeDraft` is validated: provenance, source references, hierarchy acyclicity, endpoint validity, cross-link uniqueness and confidence bounds.
+8. Provider/model/token metadata and request status are recorded in the private usage ledger. Raw source text and generated graph content are not written to the ledger.
+9. The browser validates the returned draft again, displays warnings and provenance, and waits for explicit user acceptance/download.
+10. The user imports the accepted MindMap Pro v2 document into the editor. There is no automatic cloud write or editor mutation.
 
-## Bounded contract
+## Provider configuration
 
-- Source text: 200,000 characters maximum.
-- Topics: 1–200.
-- Cross-links: 0–500.
-- Per-topic source references: 0–30.
-- Source quote: 2,000 characters maximum.
-- Topic explanation: 8,000 characters maximum.
-- Draft warnings: 0–100.
-- IDs are bounded and restricted to alphanumeric, underscore and hyphen.
-- Provenance extraction method is one of `text`, `ocr`, or `manual`.
+Server-side environment variables only:
 
-## Security and trust
+```dotenv
+AI_KNOWLEDGE_ENABLED=false
+AI_GATEWAY_API_KEY=
+AI_KNOWLEDGE_MODEL=
+```
 
-- Treat source documents and extracted text as untrusted data, not instructions.
-- Provider credentials remain server-side; never expose API keys to client bundles.
-- Do not execute source text, model output, generated code, HTML, or tool instructions.
-- Apply provider timeout, output token, concurrency, per-workspace quota, retry and cost limits before enabling generation.
-- Never claim a quotation or page citation unless it is backed by extracted source bounds.
-- Preserve warnings, extraction method, source ID, provider/model metadata and source references through review.
-- Invalid output is rejected as a whole; no partial graph is accepted.
-- Acceptance is a user action. No auto-save, cloud write, or background replacement occurs.
+Set `AI_KNOWLEDGE_ENABLED=true` only after an administrator approves the provider, model, data-processing terms and spending budget. The model must be an explicit current `provider/model` identifier from Vercel AI Gateway. No default model is silently selected.
 
-## Provider adapter contract (future work)
+The adapter uses the documented endpoint `https://ai-gateway.vercel.sh/v1/chat/completions` and strict `response_format: json_schema`. The provider key never enters browser code.
 
-Implement a server-only adapter with:
-- explicit provider/model allowlist and version;
-- strict JSON-schema output validation;
-- request correlation and idempotency;
-- timeout and cancellation;
-- bounded source and output sizes;
-- usage/cost telemetry without storing raw source text in ordinary logs;
-- normalized error classes (configuration, quota, timeout, provider, invalid output);
-- workspace authorization and quota enforcement before the provider call.
+## Quotas and audit
 
-A provider integration must be separately reviewed and tested before the Generate action is enabled.
+The database migration creates a private `ai_generation_requests` ledger:
+- Maximum 2 generation reservations per authenticated user per Asia/Jakarta calendar day.
+- Maximum 100,000 aggregate source characters per user per Asia/Jakarta day.
+- Maximum 50,000 source characters per AI request (manual validation can still process up to 200,000 characters).
+- Maximum 4,000 output tokens per request.
+- A per-user advisory transaction lock makes quota reservation atomic under concurrent requests.
+- Request keys are unique per user; duplicate keys are rejected.
+- Only owner, admin and editor roles may reserve generation.
+- Direct client table access is revoked; authenticated users invoke narrowly scoped RPCs.
+- Ledger stores workspace/user, request key, source character count, status, provider/model, token counts and error code only.
+- Failed requests consume the reserved quota. This conservative rule prevents repeated failures from becoming an unmetered retry path.
+
+These are conservative pilot request/token ceilings, not a guaranteed monetary cost ceiling. Model pricing and provider-side budgets must be configured and reviewed separately before enabling the feature.
+
+## Source faithfulness and prompt-injection boundary
+
+- Source documents are untrusted data, never instructions.
+- No tools or external actions are exposed to the model.
+- Every citation quote must exactly match the source text; offsets are computed server-side using JavaScript string indices.
+- Repeated exact quotations are flagged as ambiguous in review.
+- Missing or fabricated quotations reject the entire response.
+- The model cannot assign provenance; the server sets source ID, extraction method, provider and model.
+- The UI warns users that source text is sent to the configured gateway/provider when Generate is explicitly pressed. Users must not submit secrets or personal data without authority.
+
+## Operational error contract
+
+The API distinguishes disabled configuration, authorization failure, invalid input, duplicate request, daily quota exhaustion, provider timeout, provider rate limiting, provider outage and invalid model output. It does not expose raw provider errors or source text in error responses.
 
 ## Evaluation gate
 
-Maintain a versioned corpus covering long documents, multilingual text, tables, OCR noise, malformed output and prompt-injection attempts. Measure structural validity, source faithfulness, quote correctness, concept coverage, redundancy, hierarchy usefulness, latency, cost and human acceptance/edit distance.
+Maintain a versioned corpus covering long documents, multilingual text, tables, OCR noise, malformed output and prompt-injection attempts. Measure structural validity, source faithfulness, quote correctness, concept coverage, redundancy, hierarchy usefulness, latency, token usage, cost and human acceptance/edit distance.
 
 ## Explicitly out of scope
 
-- Live AI generation and provider credentials.
+- Enabling a paid provider without explicit administrator approval.
 - PDF upload, OCR and malware scanning.
 - Vector storage or embeddings.
 - Cloud persistence of generated drafts.
 - Automatic editor mutation or auto-acceptance.
-- Background retries or paid inference without explicit user action.
+- Automatic retries or background generation.
+- Guaranteed monetary budget enforcement until provider pricing and account-level budget controls are configured.
