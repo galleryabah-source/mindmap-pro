@@ -8,7 +8,7 @@ create table if not exists public.ai_generation_requests (
   workspace_id uuid not null references public.workspaces(id) on delete cascade,
   request_key text not null check (length(request_key) between 8 and 128),
   usage_date date not null default (timezone('Asia/Jakarta', now()))::date,
-  input_characters integer not null check (input_characters between 1 and 200000),
+  input_characters integer not null check (input_characters between 1 and 50000),
   status text not null default 'pending' check (status in ('pending', 'succeeded', 'failed')),
   provider text check (provider is null or length(provider) <= 80),
   model text check (model is null or length(model) <= 160),
@@ -50,7 +50,7 @@ begin
     or p_request_key is null
     or length(p_request_key) not between 8 and 128
     or p_input_characters is null
-    or p_input_characters not between 1 and 200000 then
+    or p_input_characters not between 1 and 50000 then
     raise exception 'INVALID_AI_REQUEST' using errcode = '22023';
   end if;
 
@@ -80,7 +80,7 @@ begin
   from public.ai_generation_requests r
   where r.user_id = v_user_id and r.usage_date = v_usage_date;
 
-  if v_request_count >= 3 or v_character_count + p_input_characters > 300000 then
+  if v_request_count >= 2 or v_character_count + p_input_characters > 100000 then
     raise exception 'AI_QUOTA_EXCEEDED' using errcode = 'P0001';
   end if;
 
@@ -157,5 +157,5 @@ grant execute on function public.complete_ai_generation_request(text, text, text
 comment on table public.ai_generation_requests is
   'Minimal per-user AI generation quota and audit ledger. Source text and generated graph payloads are never stored.';
 comment on function public.reserve_ai_generation_request(uuid, text, integer) is
-  'Atomically reserves one daily AI request (3/day, 300k source characters/day) for an authorized workspace editor.';
+  'Atomically reserves one daily AI request (2/day, 100k source characters/day) for an authorized workspace editor.';
 commit;
