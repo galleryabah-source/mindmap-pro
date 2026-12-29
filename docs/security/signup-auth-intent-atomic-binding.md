@@ -1,6 +1,6 @@
 # ADR Supplement: Atomic Auth Identity-to-Signup Intent Binding
 
-- Status: Implemented and validated on the isolated security branch; CI run #1239 passed local Supabase migrations, pgTAP, Auth API integration, tenant isolation, and graph concurrency tests
+- Status: Implemented on the isolated security branch; the intent-binding pgTAP file passed in CI run #1317, but the full database job failed in outbox/recovery tests. The Admin Auth lifecycle check is being moved after migrations so it exercises this trigger. No production authorization.
 - Parent: `signup-idempotency-outbox-adr.md`
 - Scope: MindMap Pro signup identity recovery; no production authorization
 
@@ -104,7 +104,7 @@ Required database invariants:
 
 ## Decision
 
-The first implementation is present on the isolated security branch in `20261229090012_mindmap_signup_intent_binding.sql` with pgTAP coverage in `013_signup_intent_binding.test.sql`. It is not accepted until the migration and all rollback, digest-mismatch, duplicate-binding, privilege, and concurrency tests pass against disposable local Supabase. It does not authorize hosted migrations or production changes.
+The implementation is present on the isolated security branch in `20261229090012_mindmap_signup_intent_binding.sql` with pgTAP coverage in `013_signup_intent_binding.test.sql`. Test file 013 passed in CI run #1317, but the full database job failed in later tests. The Admin Auth lifecycle test is now ordered after migrations and will supply the required intent metadata. The design remains unaccepted until the complete migration suite and post-migration Auth lifecycle pass against disposable local Supabase. It does not authorize hosted migrations or production changes.
 
 
 ## Short-lease crash recovery checkpoint
