@@ -41,7 +41,7 @@ npm run build
 
 - Editor draft persistence is browser-local and device-specific. It is not cloud sync or a backup. Sign-in enables authenticated workspace features only after the shared Supabase project and `mindmap` schema are configured.
 - Do not place Supabase service-role keys, database URLs or other privileged secrets in client code.
-- The initial schema migration is in `supabase/migrations/`; apply it only to a dedicated MindMap Pro project after verifying its project ref.
+- The versioned MindMap Pro migrations are in `supabase/migrations/`; apply them to the verified Gallery Abah shared project only after isolated validation, backup verification, review of the shared Auth trigger change, and explicit approval.
 - Server persistence must use authenticated, server-enforced workspace authorization and versioned migrations.
 - Do not treat the app as production-ready until CI, authorization, persistence/recovery, accessibility, security and backup/restore gates pass.
 
