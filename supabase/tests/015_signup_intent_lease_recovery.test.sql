@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(11);
+select plan(10);
 
 select has_column('mindmap_private','signup_intents','lease_expires_at',
   'signup intent has a separate short claim lease expiry');
