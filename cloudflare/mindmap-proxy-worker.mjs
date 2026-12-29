@@ -78,10 +78,11 @@ export default {
     // Do not propagate visitor-controlled forwarding headers to the origin.
     // The signed CF-Connecting-IP assertion is the sole network identity
     // consumed by the signup route.
+    headers.delete("cf-connecting-ip");
     headers.delete("x-forwarded-for");
     headers.delete("x-real-ip");
     headers.delete("true-client-ip");
-    headers.set("CF-Connecting-IP", clientIp);
+    headers.set("x-mindmap-client-ip", clientIp);
     headers.set("x-mindmap-proxy-timestamp", timestamp);
     headers.set("x-mindmap-proxy-signature", signature);
     headers.set("x-forwarded-host", incoming.host);
