@@ -9,7 +9,8 @@ security definer
 set search_path = ''
 as $function$
 begin
-  if coalesce(new.raw_user_meta_data ->> 'app_context', 'galleryabah') = 'galleryabah' then
+  if coalesce(new.raw_user_meta_data ->> 'app_context', 'galleryabah') = 'galleryabah'
+     and pg_catalog.to_regclass('public.user_profiles') is not null then
     insert into public.user_profiles (id, email, display_name, role, active)
     values (
       new.id,
