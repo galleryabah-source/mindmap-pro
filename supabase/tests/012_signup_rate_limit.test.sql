@@ -57,11 +57,11 @@ select is(
   'sixth hourly attempt for the same email is throttled'
 );
 
-select throws_ok($
+select throws_ok($$
   select mindmap.reserve_signup_rate_limit('not-a-digest',
     'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
     'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc')
-$, '22023', 'INVALID_SIGNUP_RATE_LIMIT_KEY',
+$$, '22023', 'INVALID_SIGNUP_RATE_LIMIT_KEY',
   'RPC rejects malformed digest input');
 
 select * from finish();
