@@ -174,4 +174,26 @@ An outbox item at the maximum of 12 attempts must not return to `pending`, even 
 - The request orchestration, intent ledger, atomic enqueue, worker adapter, and bounded batch runner are implemented on this isolated branch.
 - No HTTP signup route is present. The network/client fingerprint argument is not yet produced by a verified proxy adapter; do not pass a raw request header into `createTrustedSignupDependencies`.
 - No provider is selected and no real email is sent. No scheduler/worker runtime is deployed.
-- CI on commit `33269fe363560bba7518e7dcd1a1bc631f5451df`: web checks and dependency audit passed in both push and PR workflows. In PR workflow, pgTAP and the trusted Admin lifecycle passed; the production build/integration sequence was still running at the last observation. Do not claim full exact-head CI until the workflow concludes.
+- CI on commit `33269fe363560bba7518e7dcd1a1bc631f5451df`: both push run #1365 and PR run #1366 completed successfully, including web checks, dependency audit, Supabase migration/pgTAP, trusted Admin lifecycle, authenticated API tenant isolation, and graph concurrency.
+
+
+## Cloudflare trusted proxy adapter
+
+The isolated branch now contains a Cloudflare Worker front-door example at `cloudflare/mindmap-proxy-worker.mjs` and a server-side verifier at `lib/server/cloudflare-trusted-proxy.ts`.
+
+Trust contract:
+
+1. The Cloudflare Worker reads the edge-provided `CF-Connecting-IP` and overwrites, rather than forwards, `x-mindmap-proxy-timestamp` and `x-mindmap-proxy-signature`.
+2. It signs a versioned canonical message containing timestamp, HTTP method, URL pathname, and client IP with HMAC-SHA256.
+3. The Next.js origin verifies the HMAC using `CLOUDFLARE_PROXY_HMAC_SECRET`, checks a maximum 60-second clock skew, validates the IP syntax, and compares signatures in constant time.
+4. The adapter returns the verified IP only in process memory. The existing durable limiter HMACs it again before persistence.
+5. The origin must be restricted so clients cannot bypass the Worker. Configure an origin firewall/Access allow policy or a private origin path; the HMAC assertion is not a substitute for network-level origin restriction.
+
+Configuration:
+- Set a fresh random secret of at least 32 bytes as the Cloudflare Worker secret `CLOUDFLARE_PROXY_HMAC_SECRET`.
+- Set the identical secret as the server-only origin environment variable of the same name.
+- Set `MINDMAP_ORIGIN` in the Worker to the restricted origin base URL.
+- Route the public application hostname through the Worker.
+- Do not expose the HMAC secret in browser variables, source control, or logs.
+
+The Worker file is a deployment artifact only; it has not been deployed or bound to a production hostname. The verifier is not yet wired into an HTTP signup route. Direct-origin bypass protection, actual Cloudflare account configuration, and end-to-end request verification remain release gates. Do not enable signup until those are independently verified.
