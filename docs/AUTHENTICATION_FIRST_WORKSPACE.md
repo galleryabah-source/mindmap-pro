@@ -14,7 +14,7 @@
 
 The current Vercel project must have these two public configuration values in Preview and Production environments:
 
-- `NEXT_PUBLIC_SUPABASE_URL`: the URL of the dedicated MindMap Pro Supabase project.
+- `NEXT_PUBLIC_SUPABASE_URL`: the URL of the existing Gallery Abah Supabase project.
 - `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`: that same project's publishable key (or legacy anon key only where the project still uses it).
 
 Never add a service-role key, database password, or secret key to a `NEXT_PUBLIC_*` variable. The application does not require a service-role key in the browser.
@@ -23,7 +23,7 @@ The current Vercel project was checked on 2026-12-29 and returned an empty envir
 
 ## Supabase Auth URL configuration
 
-In the dedicated project Auth URL Configuration, set the Site URL to the production application origin. Add only the actual origins used by the team to the redirect allowlist, including:
+In the shared Gallery Abah project Auth URL Configuration, set the Site URL to the production application origin. Add only the actual origins used by the team to the redirect allowlist, including:
 
 - the production application origin plus `/auth/callback`
 - the exact Preview origin(s) that need to support sign-up confirmation, plus `/auth/callback`
@@ -33,7 +33,7 @@ Do not use a broad wildcard for arbitrary Vercel preview domains in production. 
 
 ## Database and Auth prerequisites
 
-- Create a dedicated Supabase project for MindMap Pro. Do not link this repository to another application’s database.
+- Reuse the existing Gallery Abah Supabase project, while keeping all MindMap Pro data in the isolated `mindmap` schema and private helpers in `mindmap_private`.
 - Apply the versioned MindMap Pro migrations only after verifying the project reference and region.
 - Confirm Data API exposure for the required schema, grants, and RLS policies separately.
 - Keep email confirmation enabled unless a deliberate security decision changes it.
