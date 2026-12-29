@@ -44,7 +44,7 @@ export class PdfDocumentError extends Error {
 
 function sanitizeFileName(fileName: string): string {
   return fileName.split(/[\\/]/).pop()
-    ?.replace(/[\\u0000-\\u001f\\u007f]/g, "")
+    ?.replace(/[\u0000-\u001f\u007f]/g, "")
     .trim()
     .slice(0, 120) ?? "";
 }
@@ -61,11 +61,11 @@ function extractPageText(items: unknown[]): string {
       || typeof (candidate as { str?: unknown }).str !== "string") continue;
     const item = candidate as { str: string; hasEOL?: boolean };
     if (!item.str) continue;
-    if (output && !/[\\s]$/.test(output) && !/^[\\s,.;:!?)]/.test(item.str)) {
+    if (output && !/[\s]$/.test(output) && !/^[\s,.;:!?)]/.test(item.str)) {
       output += " ";
     }
     output += item.str;
-    if (item.hasEOL && !output.endsWith("\\n")) output += "\\n";
+    if (item.hasEOL && !output.endsWith("\n")) output += "\n";
   }
   return output.trim();
 }
@@ -131,7 +131,7 @@ export async function extractPdfDocument(
       const pageText = extractPageText(content.items as unknown[]);
       page.cleanup();
 
-      if (pageNumber > 1) text += "\\n\\f\\n";
+      if (pageNumber > 1) text += "\n\f\n";
       const start = text.length;
       text += pageText;
       const end = text.length;
