@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ChevronDown, FilePlus2, FolderOpen, History, LoaderCircle, RefreshCw, RotateCcw, Save } from "lucide-react";
 import {
   createGraphPersistenceClient,
@@ -255,15 +255,18 @@ export function WorkspacePicker({
     }
   }
 
+  const loadWorkspacesRef = useRef(loadWorkspaces);
+  loadWorkspacesRef.current = loadWorkspaces;
+
   useEffect(() => {
     const requestedWorkspaceId = new URLSearchParams(window.location.search).get("workspaceId");
     if (!requestedWorkspaceId) return;
     const timer = window.setTimeout(() => {
       setOpen(true);
-      void loadWorkspaces();
+      void loadWorkspacesRef.current();
     }, 0);
     return () => window.clearTimeout(timer);
-  }, [loadWorkspaces]);
+  }, []);
 
   const isActiveInWorkspace = Boolean(activeMap && activeMap.workspaceId === workspaceId);
 
