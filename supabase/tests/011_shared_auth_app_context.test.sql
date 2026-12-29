@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(5);
+select plan(6);
 
 create table if not exists public.user_profiles (
   id uuid primary key,
@@ -27,6 +27,13 @@ values ('eeeeeeee-0000-4000-8000-000000000005','authenticated','authenticated','
 
 select is((select role from public.user_profiles where id = 'eeeeeeee-0000-4000-8000-000000000005'),'kasir',
   'legacy signup still creates the default Gallery Abah POS profile');
+
+insert into auth.users (id, aud, role, email, encrypted_password, raw_user_meta_data, created_at, updated_at)
+values ('ffffffff-0000-4000-8000-000000000006','authenticated','authenticated','unknown-context@example.test','',
+  '{"app_context":"unknown-app","display_name":"Unknown Context User"}'::jsonb,now(),now());
+
+select is((select role from public.user_profiles where id = 'ffffffff-0000-4000-8000-000000000006'),'kasir',
+  'unknown app context cannot suppress the legacy Gallery Abah profile');
 
 select * from finish();
 rollback;
