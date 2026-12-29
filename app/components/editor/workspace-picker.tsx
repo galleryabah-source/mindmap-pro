@@ -197,6 +197,7 @@ export function WorkspacePicker({
   return (
     <div className={styles.root}>
       <button
+        id="workspace-picker-trigger"
         type="button"
         className={styles.trigger}
         aria-expanded={open}
@@ -207,7 +208,6 @@ export function WorkspacePicker({
           setMessage("");
         }}
       >
-        id="workspace-picker-trigger"
         <span className={styles.avatar}><FolderOpen size={16} aria-hidden="true" /></span>
         <span className={styles.workspaceCopy}>
           <strong>{selectedWorkspace?.name ?? "Pilih workspace"}</strong>
