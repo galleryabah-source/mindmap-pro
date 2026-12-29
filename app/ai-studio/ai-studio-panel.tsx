@@ -278,6 +278,7 @@ export function AIStudioPanel() {
             </div>
           ) : null}
           <textarea
+            ref={sourceTextareaRef}
             className={styles.textarea}
             value={sourceText}
             onChange={(event) => {
