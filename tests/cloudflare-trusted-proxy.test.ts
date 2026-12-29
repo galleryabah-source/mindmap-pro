@@ -25,7 +25,7 @@ function signedRequest(overrides: {
     "mindmap-cloudflare-proxy-v1",
     timestamp,
     method.toUpperCase(),
-    pathname,
+    pathname + (overrides.query ?? ""),
     ip,
   ].join("\n");
   const signature = createHmac("sha256", overrides.secret ?? SECRET)
@@ -36,7 +36,7 @@ function signedRequest(overrides: {
     "x-mindmap-proxy-timestamp": timestamp,
     "x-mindmap-proxy-signature": signature,
   });
-  return new Request(`https://mindmap.example.test${pathname}`, { method, headers });
+  return new Request(`https://mindmap.example.test${pathname}${overrides.query ?? ""}`, { method, headers });
 }
 
 describe("Cloudflare trusted proxy adapter", () => {
