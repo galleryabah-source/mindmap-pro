@@ -12,6 +12,8 @@ import {
 } from "@/lib/server/graph-route";
 import { isUuid, parseRequestId } from "@/lib/server/graph-api";
 import { privateJson, readJsonBody } from "@/lib/server/private-json";
+import { verifySourceProvenanceToken, SourceProvenanceError } from "@/lib/server/ai-source-provenance";
+import type { SourcePageSpan } from "@/lib/domain/source-page-map";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -84,7 +86,7 @@ export async function POST(request: Request) {
       || typeof body.value.sourceText !== "string"
       || body.value.sourceText.trim().length === 0
       || body.value.sourceText.length > AI_PROVIDER_LIMITS.maxSourceCharacters
-      || (body.value.extractionMethod !== "text" && body.value.extractionMethod !== "manual")) {
+      || (body.value.extractionMethod !== "text" && body.value.extractionMethod !== "pdf-text" && body.value.extractionMethod !== "manual")) {
       return graphProblemResponse(422, "INVALID_AI_INPUT", "Workspace, teks sumber, atau metode ekstraksi tidak valid. Batas teks sumber 50.000 karakter untuk generasi AI.");
     }
 
@@ -105,6 +107,25 @@ export async function POST(request: Request) {
       return graphProblemResponse(403, "AI_FORBIDDEN", "Hanya owner, admin, atau editor workspace yang dapat menggunakan AI.");
     }
 
+    let verifiedPageSpans: SourcePageSpan[] | undefined;
+    if (body.value.extractionMethod === "pdf-text") {
+      try {
+        verifiedPageSpans = verifySourceProvenanceToken({
+          token: body.value.sourceProvenanceToken,
+          workspaceId: body.value.workspaceId,
+          userId: userData.user.id,
+          sourceText: body.value.sourceText,
+        });
+      } catch (error) {
+        if (error instanceof SourceProvenanceError) {
+          return graphProblemResponse(error.status, error.code, error.message);
+        }
+        return graphProblemResponse(422, "SOURCE_PROVENANCE_INVALID", "Provenance PDF tidak dapat diverifikasi.");
+      }
+    } else if (body.value.sourceProvenanceToken !== undefined) {
+      return graphProblemResponse(422, "SOURCE_PROVENANCE_INVALID", "Token provenance hanya berlaku untuk hasil ekstraksi PDF.");
+    }
+
     providerConfig = getAIKnowledgeConfig();
     if (!providerConfig) {
       return graphProblemResponse(503, "AI_NOT_CONFIGURED", "Generasi AI belum diaktifkan. Admin harus mengonfigurasi AI_KNOWLEDGE_ENABLED, AI_GATEWAY_API_KEY, dan AI_KNOWLEDGE_MODEL di lingkungan server.");
@@ -122,6 +143,7 @@ export async function POST(request: Request) {
       sourceText: body.value.sourceText,
       extractionMethod: body.value.extractionMethod,
       sourceId: `request:${requestId}`,
+      pageSpans: verifiedPageSpans,
     });
 
     const { error: completionError } = await supabase.rpc("complete_ai_generation_request", {

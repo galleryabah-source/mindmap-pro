@@ -195,7 +195,7 @@ export function resolveProviderDraft(
 
 export function buildKnowledgeMessages(input: {
   sourceText: string;
-  extractionMethod: "text" | "ocr" | "manual";
+  extractionMethod: "text" | "pdf-text" | "ocr" | "manual";
 }): Array<{ role: "system" | "user"; content: string }> {
   const system = [
     "Anda adalah mesin ekstraksi pengetahuan untuk MindMap Pro.",
@@ -223,7 +223,7 @@ export function buildKnowledgeMessages(input: {
 
 export async function generateKnowledgeDraft(
   config: AIKnowledgeConfig,
-  input: { sourceText: string; extractionMethod: "text" | "ocr" | "manual"; sourceId: string; pageSpans?: SourcePageSpan[] },
+  input: { sourceText: string; extractionMethod: "text" | "pdf-text" | "ocr" | "manual"; sourceId: string; pageSpans?: SourcePageSpan[] },
 ): Promise<AIProviderResult> {
   if (!input.sourceText.trim() || input.sourceText.length > AI_PROVIDER_LIMITS.maxSourceCharacters) {
     throw new AIProviderError("Teks sumber kosong atau melewati batas 50.000 karakter.", "AI_INVALID_OUTPUT", 422);

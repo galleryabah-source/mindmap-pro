@@ -1,4 +1,5 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createSourceProvenanceToken } from "../lib/server/ai-source-provenance";
 
 const mocks = vi.hoisted(() => ({
   requireAuth: vi.fn(),
@@ -77,6 +78,8 @@ describe("AI knowledge generation route", () => {
     mocks.getConfig.mockReturnValue(null);
   });
 
+  afterEach(() => vi.unstubAllEnvs());
+
   it("exposes provider readiness only to authenticated sessions", async () => {
     const response = await GET();
     expect(response.status).toBe(200);
@@ -105,6 +108,63 @@ describe("AI knowledge generation route", () => {
     expect(response.status).toBe(503);
     expect(supabase.rpc).not.toHaveBeenCalled();
     expect(mocks.generate).not.toHaveBeenCalled();
+  });
+
+
+  it("rejects PDF generation when signed page provenance is absent or invalid", async () => {
+    const missing = await POST(request({
+      workspaceId,
+      sourceText,
+      extractionMethod: "pdf-text",
+    }));
+    expect(missing.status).toBe(422);
+    expect(supabase.rpc).not.toHaveBeenCalled();
+
+    vi.stubEnv("AI_SOURCE_PROVENANCE_SECRET", "test-secret-with-at-least-32-characters");
+    const token = createSourceProvenanceToken({
+      workspaceId,
+      userId: "user-1",
+      sourceText,
+      pageSpans: [{ page: 1, start: 0, end: sourceText.length }],
+    });
+    const altered = await POST(request({
+      workspaceId,
+      sourceText: sourceText + " altered",
+      extractionMethod: "pdf-text",
+      sourceProvenanceToken: token,
+    }));
+    expect(altered.status).toBe(422);
+    expect(supabase.rpc).not.toHaveBeenCalled();
+  });
+
+  it("passes only verified page spans into the provider for PDF extraction", async () => {
+    vi.stubEnv("AI_SOURCE_PROVENANCE_SECRET", "test-secret-with-at-least-32-characters");
+    const pageSpans = [{ page: 1, start: 0, end: sourceText.length }];
+    const token = createSourceProvenanceToken({
+      workspaceId,
+      userId: "user-1",
+      sourceText,
+      pageSpans,
+    });
+    mocks.getConfig.mockReturnValue({ apiKey: "server-secret", model: "provider/model" });
+    mocks.generate.mockResolvedValue({
+      draft: { title: "Draft", topics: [], edges: [], warnings: [], provenance: {} },
+      provider: "vercel-ai-gateway",
+      model: "provider/model",
+      promptTokens: 1,
+      completionTokens: 1,
+    });
+    const response = await POST(request({
+      workspaceId,
+      sourceText,
+      extractionMethod: "pdf-text",
+      sourceProvenanceToken: token,
+    }));
+    expect(response.status).toBe(200);
+    expect(mocks.generate).toHaveBeenCalledWith(
+      { apiKey: "server-secret", model: "provider/model" },
+      expect.objectContaining({ extractionMethod: "pdf-text", pageSpans }),
+    );
   });
 
   it("reserves quota, calls the server adapter and finalizes the audit ledger", async () => {

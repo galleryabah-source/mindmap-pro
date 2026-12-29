@@ -75,25 +75,54 @@ Maintain a versioned corpus covering long documents, multilingual text, tables, 
 - Automatic retries or background generation.
 - Guaranteed monetary budget enforcement until provider pricing and account-level budget controls are configured.
 
-## Text document ingestion (UI-03K)
+## Text and PDF document ingestion (UI-03K / UI-03O)
 
 The authenticated `POST /api/ai/source-document` route accepts one multipart file and returns extracted text plus provenance metadata. It does not store the uploaded file or extracted text.
 
-Supported formats are deliberately limited to UTF-8 `.txt`, `.md`, `.markdown`, `.csv`, and `.tsv`:
+Supported formats and limits:
+
+**UTF-8 text files** (`.txt`, `.md`, `.markdown`, `.csv`, `.tsv`):
 - Maximum file size: 1,000,000 bytes.
 - Maximum decoded text: 200,000 JavaScript UTF-16 code units.
-- MIME type must match the allowlist for the filename extension.
-- UTF-8 decoding is fatal; malformed encodings, NUL/control bytes, empty files, and binary-looking payloads are rejected.
-- The server computes SHA-256 from the uploaded bytes and returns the sanitized filename, MIME type, byte size and character count.
-- Same-origin mutation and authenticated Supabase session are required.
+- MIME type must match the extension allowlist.
+- UTF-8 decoding is fatal; malformed encodings, NUL/control bytes, empty files and binary-looking payloads are rejected.
+- Original line endings and decoded text are retained.
+
+**Native-text PDF** (`.pdf`):
+- Parser dependency is pinned to `pdfjs-dist@6.5.438` and recorded in `package-lock.json`. The application Node.js engine minimum is `>=22.13.0`, matching the parser runtime requirement.
+- Maximum file size: 4,000,000 bytes; maximum 100 pages; maximum extracted text: 200,000 UTF-16 code units; parser deadline: 15 seconds.
+- MIME type must be `application/pdf`, and a PDF header must be present in the first 1,024 bytes.
+- PDF.js is used only through its Node display API to extract page text. Evaluation support is disabled, XFA is disabled, and parsing stops at errors. The application does not render the document, execute document actions, follow embedded links, or extract embedded files.
+- Password-protected/encrypted PDFs, malformed PDFs, page-limit violations, timeouts and PDFs with no native text layer are rejected with safe error codes.
+- Text is concatenated page-by-page with form-feed separators. A trusted page-span map records exact UTF-16 offsets for each page, including explicit empty-page entries. Citations that cross a page boundary are rejected.
+- Scanned/image-only PDFs are not sent to OCR automatically. They receive a clear “no extractable text” response until the separate OCR phase is implemented.
+
+**Shared controls:**
+- Multipart bodies are streamed and bounded to the PDF limit plus a fixed metadata allowance; declared and actual sizes are checked.
+- The server computes SHA-256 from uploaded bytes and returns a sanitized filename, MIME type, byte size and character count. PDF metadata also includes page count.
+- Same-origin mutation, authenticated Supabase session and owner/admin/editor workspace membership are required.
 - Responses are private and non-cacheable.
-- The original line endings and decoded text are retained so citation offsets are computed against exactly the text displayed to the user.
+- Daily quota remains 10 files and 10,000,000 aggregate bytes per user in Asia/Jakarta. The database permits individual files up to 4 MB and only the explicit extension allowlist.
+- Raw file bytes, filenames, hashes and extracted text are not persisted in the quota ledger.
 
-The browser may explicitly upload one supported file. After extraction, the user can review/edit the text. Editing switches provenance method to manual input. Source text is sent to the AI provider only after the separate Generate action, and only if the server-side feature flag is enabled.
+### Signed PDF page provenance
 
-PDF, DOCX, OCR, archive extraction, macros, embedded objects, cloud storage and background processing are not part of this phase. Do not treat a renamed PDF or binary document as text. A later PDF/OCR phase requires isolated parser execution, decompression limits, malware scanning policy, page-count limits, extraction confidence and page-level citation mapping.
+Page numbers are never authored by the AI model. The upload endpoint returns a server-signed provenance token containing the authenticated user ID, workspace ID, SHA-256 of the exact extracted text, page spans, issue time and 30-minute expiry. The token uses HMAC-SHA-256 and the server-only `AI_SOURCE_PROVENANCE_SECRET` (minimum 32 characters).
 
-### Workspace authorization and extraction quota
+The AI generation endpoint verifies the signature, user, workspace, expiry and exact source-text hash before accepting page spans. A changed source, switched workspace, forged token or expired token is rejected before AI quota reservation or provider invocation. The verified page spans—not client-supplied page numbers—are passed into the provider adapter. Configure `AI_SOURCE_PROVENANCE_SECRET` in server environments before enabling PDF upload. Never expose this secret to browser code.
+
+After extraction, the user can review/edit the text. Editing switches provenance to manual input and clears the PDF token/page map. Changing workspace also clears PDF provenance. Source text is sent to the AI provider only after the separate Generate action, and only if the server-side AI feature flag is enabled.
+
+### Explicitly not included in UI-03O
+
+- OCR, image rendering or OCR confidence scoring.
+- DOCX, archives, embedded objects, macros, cloud file storage or background processing.
+- Automatic acceptance, graph mutation or cloud persistence of generated drafts.
+- A dedicated malware-scanning service or isolated external parser sandbox.
+
+OCR remains a separate phase. It must use an explicit engine/version and language pack, return per-page confidence and warnings, visibly mark uncertain text, and never represent low-confidence OCR as verified source evidence. Indonesian language-pack size and runtime must be measured before choosing the engine.
+
+## Workspace authorization and extraction quota
 
 Document extraction is bound to the workspace selected in AI Knowledge Studio:
 - The multipart request includes a workspace ID and an idempotency key.
