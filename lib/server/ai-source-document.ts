@@ -41,8 +41,8 @@ export function extractTextDocument(
   mediaType: string,
   bytes: Uint8Array,
 ): ExtractedTextDocument {
-  const safeName = fileName.split(/[\\/]/).pop()?.replace(/[\\u0000-\\u001f\\u007f]/g, "").trim().slice(0, 120) ?? "";
-  const extension = safeName.toLowerCase().match(/\\.[a-z0-9]+$/)?.[0] ?? "";
+  const safeName = fileName.split(/[\/]/).pop()?.replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, 120) ?? "";
+  const extension = safeName.toLowerCase().match(/\.[a-z0-9]+$/)?.[0] ?? "";
   const allowedMediaTypes = ALLOWED_TYPES[extension];
   const normalizedMediaType = mediaType.split(";")[0]?.trim().toLowerCase() || "application/octet-stream";
 
@@ -67,7 +67,7 @@ export function extractTextDocument(
     throw new SourceDocumentError("Dokumen harus menggunakan encoding UTF-8 yang valid.", "INVALID_TEXT_ENCODING", 422);
   }
 
-  if (text.includes("\\u0000") || /[\\u0001-\\u0008\\u000b\\u000c\\u000e-\\u001f]/.test(text)) {
+  if (text.includes("\u0000") || /[\u0001-\u0008\u000b\u000c\u000e-\u001f]/.test(text)) {
     throw new SourceDocumentError("Konten terindikasi biner dan tidak dapat diproses sebagai teks.", "BINARY_CONTENT", 422);
   }
   if (text.length > AI_SOURCE_DOCUMENT_LIMITS.maxTextCharacters) {
