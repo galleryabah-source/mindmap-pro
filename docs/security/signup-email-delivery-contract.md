@@ -155,3 +155,8 @@ This is orchestration only: no provider SDK, provider credentials, scheduled wor
 The branch now includes `lib/server/signup-delivery-adapters.ts`. It uses the server-only Admin client to claim one outbox item through the narrow `mindmap.claim_signup_confirmation` RPC, retrieves the bound Auth identity by ID, refuses to generate a link for an already-confirmed identity, creates a one-time Auth link, and records the classified outcome through `mindmap.finish_signup_confirmation`. Lease tokens are generated per claim and only their SHA-256 digest is sent to the database. Confirmation redirects must match the server-configured fixed `/auth/callback` URL and use HTTPS except for localhost development.
 
 The adapter accepts a provider delivery function as a dependency; no provider is selected, installed, or configured. `resolveUnknownSignupConfirmation` exposes only explicit evidence-coded reconciliation and never sends email. These adapters are not connected to a scheduled worker runtime or HTTP signup route. CI validation remains required.
+
+
+## Bounded worker invocation
+
+The worker module also exposes `processSignupConfirmationBatch` for a scheduler or container invocation. It requires an integer batch limit from 1 through 50, stops when the queue is empty, and stops immediately if an outcome cannot be persisted. It does not schedule itself, create an HTTP endpoint, or select a provider. The fixed callback URL is configured through the server-only `MINDMAP_AUTH_CONFIRMATION_REDIRECT_URL` environment variable and is restricted to `/auth/callback`.
