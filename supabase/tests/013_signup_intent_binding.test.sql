@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(13);
+select plan(14);
 
 select has_table('mindmap_private', 'signup_intents',
   'private durable signup intent ledger exists');
