@@ -38,8 +38,8 @@ select is(
   'enqueued','duplicate enqueue returns the existing outbox item'
 );
 select is(
-  mindmap_private.claim_signup_confirmation(repeat('a',64),120)->>'kind',
-  'claimed','worker claims a pending delivery under a bounded lease'
+  mindmap_private.claim_signup_confirmation(repeat('a',64),120)->>'auth_user_id',
+  '40000000-0000-4000-8000-000000000001','worker claim returns the exact bound Auth identity'
 );
 select is(
   (select auth_user_id::text from mindmap_private.signup_intents
