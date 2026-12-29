@@ -71,6 +71,8 @@ const createdUserIds = users;
 try {
   const owner = await createSession("owner");
   const outsider = await createSession("outsider");
+  const editor = await createSession("editor");
+  const viewer = await createSession("viewer");
 
   const unauthenticated = await request("/api/maps?workspaceId=aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa");
   if (unauthenticated.response.status !== 401) {
@@ -87,6 +89,14 @@ try {
   }
 
   workspaceId = workspace.data;
+  const roleMemberships = await admin.from("workspace_members").insert([
+    { workspace_id: workspaceId, user_id: editor.userId, role: "editor" },
+    { workspace_id: workspaceId, user_id: viewer.userId, role: "viewer" },
+  ]);
+  if (roleMemberships.error) {
+    throw new Error(`Could not provision API role integration memberships: ${roleMemberships.error.message}`);
+  }
+
   const graph = {
     version: 1,
     title: "Auth API Integration Map",
@@ -168,6 +178,53 @@ try {
     throw new Error("Restored canonical snapshot does not match source revision 1.");
   }
 
+  const editorSave = await request(`/api/maps/${mapId}`, {
+    cookie: editor.cookie,
+    method: "PATCH",
+    body: {
+      expectedRevision: 3,
+      graph: {
+        ...graph,
+        title: "Editor API Revision 4",
+        nodes: [{ id: "root", parentId: null, position: { x: 40, y: 50 }, data: { label: "Editor Revision" } }],
+      },
+      note: "Editor role API integration save",
+    },
+    idempotencyKey: `integration-editor-save-${suffix}`,
+  });
+  if (editorSave.response.status !== 200 || editorSave.payload?.data?.revision !== 4) {
+    throw new Error(`Editor API save should succeed as revision 4: HTTP ${editorSave.response.status} ${JSON.stringify(editorSave.payload)}`);
+  }
+
+  const viewerRead = await request(`/api/maps/${mapId}`, { cookie: viewer.cookie });
+  if (viewerRead.response.status !== 200 || viewerRead.payload?.data?.revision !== 4) {
+    throw new Error("Viewer should be allowed to read the current graph snapshot.");
+  }
+
+  const viewerSave = await request(`/api/maps/${mapId}`, {
+    cookie: viewer.cookie,
+    method: "PATCH",
+    body: {
+      expectedRevision: 4,
+      graph: {
+        ...graph,
+        title: "Viewer Must Be Denied",
+        nodes: [{ id: "root", parentId: null, position: { x: 99, y: 99 }, data: { label: "Unauthorized" } }],
+      },
+      note: "Viewer forbidden API integration save",
+    },
+    idempotencyKey: `integration-viewer-save-${suffix}`,
+  });
+  if (viewerSave.response.status !== 403 || viewerSave.payload?.error?.code !== "FORBIDDEN") {
+    throw new Error(`Viewer API save must be rejected with 403 FORBIDDEN: HTTP ${viewerSave.response.status} ${JSON.stringify(viewerSave.payload)}`);
+  }
+
+  const afterViewerDenied = await request(`/api/maps/${mapId}`, { cookie: owner.cookie });
+  if (afterViewerDenied.response.status !== 200 || afterViewerDenied.payload?.data?.revision !== 4
+    || afterViewerDenied.payload?.data?.graph?.nodes?.[0]?.data?.label !== "Editor Revision") {
+    throw new Error("Viewer's denied mutation changed the canonical graph or revision.");
+  }
+
   const crossOrigin = await request("/api/maps", {
     cookie: owner.cookie,
     method: "POST",
@@ -182,6 +239,7 @@ try {
   console.log("PASS: authenticated owner created a workspace and map through the real Next.js API.");
   console.log("PASS: owner can list and read its map; a second authenticated tenant cannot enumerate or read it.");
   console.log("PASS: graph save, idempotent retry, revision history and restore all completed through the real API.");
+  console.log("PASS: editor can save through the API; viewer can read but receives 403 on save with no revision mutation.");
   console.log("PASS: unauthenticated requests return 401 and cross-origin mutations return 403.");
 } finally {
   if (workspaceId) {
