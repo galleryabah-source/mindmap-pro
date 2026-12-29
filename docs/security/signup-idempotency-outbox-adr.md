@@ -88,7 +88,7 @@ A resend is a new, explicitly rate-limited delivery intent linked to the same Au
 9. Retry definitive retryable failures with bounded exponential backoff and jitter. Stop at a configured maximum and move to manual review or a terminal failure state.
 10. Reconcile expired leases and ambiguous provider outcomes before any resend that could duplicate mail.
 
-The Auth Admin API and database cannot participate in one distributed transaction. Identity creation must therefore be recoverable: reconcile the existing signup intent and Auth user ID first; never blindly create another user. If the Auth call succeeded but the process died before the request handler saved the ID, do not assume an Admin email search is available or sufficient. The preferred candidate is a MindMap-only Auth trigger that binds an opaque signup intent UUID and matching server-generated email HMAC digest to the Auth user inside the same PostgreSQL transaction as the Auth insert. See `signup-auth-intent-atomic-binding.md`. This design is not implemented yet and must pass isolated local-Supabase crash/rollback tests before it replaces the current recovery placeholder. If ownership cannot be proven by a durable binding, stop for manual review rather than guessing.
+The Auth Admin API and database do not share an application-level distributed transaction. Identity creation must therefore be recoverable: never blindly create another user. The preferred candidate is a MindMap-only Auth trigger that binds an opaque signup intent UUID and matching server-generated email HMAC digest to the Auth user inside the same PostgreSQL transaction as the Auth insert. See `signup-auth-intent-atomic-binding.md`. This design is not implemented yet and must pass isolated local-Supabase crash/rollback tests before adoption. If ownership cannot be proven by a durable binding, stop for manual review rather than guessing.
 
 ## Failure matrix
 
@@ -96,7 +96,7 @@ The Auth Admin API and database cannot participate in one distributed transactio
 |---|---|---|
 | Before intent reservation | No intent | Client may retry; rate limiter still applies |
 | After reservation, before Auth create | `reserved` | Lease expiry permits controlled continuation |
-| Auth create succeeds, DB update fails | `reserved` or stale lease | Reconcile by normalized email; adopt only verified MindMap identity |
+| Auth create succeeds, DB update fails | `identity_created` if the trigger binding committed; otherwise Auth insert and binding must both have rolled back | Recover from the durable intent-to-user binding; if binding is absent, stop for manual review rather than searching by email or creating another identity |
 | Outbox insert fails | `identity_created` | Retry enqueue idempotently; do not recreate identity |
 | Link generation fails | `delivery_pending` | Retry link generation within cap |
 | Provider definitively rejects | `delivery_pending` or terminal failure | Retry only if classified retryable |
