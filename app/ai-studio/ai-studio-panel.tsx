@@ -1,7 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { AlertCircle, ArrowDownToLine, CheckCircle2, FileText, ShieldCheck, Sparkles } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { AlertCircle, ArrowDownToLine, CheckCircle2, FileText, LoaderCircle, ShieldCheck, Sparkles, WandSparkles } from "lucide-react";
 import {
   knowledgeDraftToCanonicalGraph,
   validateKnowledgeDraft,
@@ -34,6 +34,8 @@ const EXAMPLE_DRAFT = {
 };
 
 type ValidatedPreview = { draft: KnowledgeDraft; graph: CanonicalGraph };
+type WorkspaceOption = { id: string; name: string };
+type GenerationResponse = { data?: { draft?: unknown; usage?: { model?: string; promptTokens?: number | null; completionTokens?: number | null } }; error?: { message?: string } };
 
 export function AIStudioPanel() {
   const [sourceText, setSourceText] = useState("");
@@ -41,6 +43,36 @@ export function AIStudioPanel() {
   const [preview, setPreview] = useState<ValidatedPreview | null>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [workspaces, setWorkspaces] = useState<WorkspaceOption[]>([]);
+  const [workspaceId, setWorkspaceId] = useState("");
+  const [providerEnabled, setProviderEnabled] = useState(false);
+  const [providerChecked, setProviderChecked] = useState(false);
+  const [isGenerating, setIsGenerating] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    async function loadAIWorkspaceContext() {
+      try {
+        const [workspaceResponse, statusResponse] = await Promise.all([
+          fetch("/api/workspaces", { cache: "no-store" }),
+          fetch("/api/ai/knowledge-draft", { cache: "no-store" }),
+        ]);
+        const workspacePayload = await workspaceResponse.json() as { data?: WorkspaceOption[] };
+        const statusPayload = await statusResponse.json() as { data?: { enabled?: boolean } };
+        if (!active) return;
+        const available = Array.isArray(workspacePayload.data) ? workspacePayload.data : [];
+        setWorkspaces(available);
+        setWorkspaceId(available[0]?.id ?? "");
+        setProviderEnabled(statusPayload.data?.enabled === true);
+      } catch {
+        if (active) setError("Status AI atau daftar workspace tidak dapat dimuat. Periksa sesi dan koneksi aplikasi.");
+      } finally {
+        if (active) setProviderChecked(true);
+      }
+    }
+    void loadAIWorkspaceContext();
+    return () => { active = false; };
+  }, []);
 
   const sourceStats = useMemo(() => ({
     characters: sourceText.length,
@@ -70,6 +102,44 @@ export function AIStudioPanel() {
     }
   }
 
+  async function generateWithAI() {
+    if (!providerEnabled || !workspaceId || !sourceText.trim() || isGenerating) return;
+    setIsGenerating(true);
+    setError("");
+    setNotice("");
+    setPreview(null);
+    try {
+      const response = await fetch("/api/ai/knowledge-draft", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Idempotency-Key": crypto.randomUUID(),
+        },
+        body: JSON.stringify({
+          workspaceId,
+          sourceText,
+          extractionMethod: "manual",
+        }),
+      });
+      const payload = await response.json() as GenerationResponse;
+      if (!response.ok || !payload.data?.draft) {
+        throw new Error(payload.error?.message ?? "Generasi AI tidak dapat diselesaikan.");
+      }
+      const draft = validateKnowledgeDraft(payload.data.draft, sourceText);
+      const graph = knowledgeDraftToCanonicalGraph(draft);
+      setDraftJson(JSON.stringify(draft, null, 2));
+      setPreview({ draft, graph });
+      const usage = payload.data.usage;
+      setNotice(
+        `Draft AI berhasil dibuat dan lolos validasi lokal. Model: ${usage?.model ?? "tidak diketahui"}; token input/output: ${usage?.promptTokens ?? "—"}/${usage?.completionTokens ?? "—"}. Periksa seluruh isi dan kutipan sebelum menerima.`,
+      );
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Generasi AI tidak dapat diselesaikan.");
+    } finally {
+      setIsGenerating(false);
+    }
+  }
+
   function acceptAndDownload() {
     if (!preview) return;
     const document = {
@@ -96,9 +166,27 @@ export function AIStudioPanel() {
         <div className={styles.statusCopy}>
           <span className={styles.eyebrow}>AI PIPELINE / PROVIDER STATUS</span>
           <h2 id="ai-status-title">Validasi dan review draft sudah tersedia</h2>
-          <p>Provider AI belum dikonfigurasi. Pembuatan draft otomatis belum aktif; modul ini menerima keluaran terstruktur untuk diperiksa sebelum masuk ke editor.</p>
+          <p>{providerEnabled ? "Provider AI terkonfigurasi. Generasi hanya berjalan setelah Anda memilih workspace dan menekan tombol Generate." : providerChecked ? "Provider AI belum diaktifkan. Validasi draft JSON manual tetap dapat digunakan." : "Memeriksa konfigurasi provider dan workspace..."}</p>
         </div>
-        <span className={styles.statusPill}>Provider belum aktif</span>
+        <span className={styles.statusPill}>{providerEnabled ? "Provider siap" : "Provider belum aktif"}</span>
+      </section>
+
+      <section className={styles.aiControls} aria-label="Konfigurasi generasi AI">
+        <div className={styles.workspacePicker}>
+          <label htmlFor="ai-workspace">Workspace tujuan</label>
+          <select id="ai-workspace" value={workspaceId} onChange={(event) => setWorkspaceId(event.target.value)} disabled={!workspaces.length || isGenerating}>
+            {workspaces.length ? workspaces.map((workspace) => (
+              <option key={workspace.id} value={workspace.id}>{workspace.name}</option>
+            )) : <option value="">Tidak ada workspace tersedia</option>}
+          </select>
+        </div>
+        <div className={styles.generationAction}>
+          <button className={styles.generateButton} type="button" onClick={generateWithAI} disabled={!providerEnabled || !workspaceId || !sourceText.trim() || isGenerating}>
+            {isGenerating ? <LoaderCircle size={16} className={styles.spinner} aria-hidden="true" /> : <WandSparkles size={16} aria-hidden="true" />}
+            {isGenerating ? "Menyusun draft..." : "Generate dengan AI"}
+          </button>
+          <span>{providerEnabled ? "Maksimal 3 generasi per hari per pengguna." : "Generasi dinonaktifkan sampai administrator mengaktifkan provider."}</span>
+        </div>
       </section>
 
       <section className={styles.guardrails} aria-label="Kontrol keamanan">
@@ -131,7 +219,7 @@ export function AIStudioPanel() {
             aria-label="Teks sumber"
           />
           <div className={styles.panelFooter}>
-            <span>{sourceStats.words.toLocaleString("id-ID")} kata · teks tidak dikirim ke layanan eksternal.</span>
+            <span>{sourceStats.words.toLocaleString("id-ID")} kata · teks hanya dikirim ke provider setelah tombol Generate ditekan.</span>
           </div>
         </div>
 
@@ -224,9 +312,9 @@ export function AIStudioPanel() {
       ) : null}
 
       <section className={styles.boundary}>
-        <h3>Batas implementasi saat ini</h3>
-        <p>Belum ada koneksi model AI, unggah PDF, OCR, embedding, atau penyimpanan cloud untuk draft. Validasi berjalan di browser pada teks yang Anda tempel. Setelah draft lolos pemeriksaan dan disetujui, file JSON dapat diimpor ke Mind Map Editor.</p>
-        <a href="https://github.com/galleryabah-source/mindmap-pro/blob/feat/ui-03h-ai-knowledge-studio/docs/AI_KNOWLEDGE_STUDIO.md" target="_blank" rel="noreferrer">Baca kontrak pipeline dan batas keamanan</a>
+        <h3>Privasi dan batas implementasi</h3>
+        <p>Ketika Generate ditekan dan provider diaktifkan, teks sumber dikirim ke Vercel AI Gateway dan model yang dikonfigurasi. Jangan kirim data rahasia, kredensial, atau data pribadi yang tidak berwenang diproses. Teks sumber dan isi draft tidak disimpan dalam database; ledger hanya menyimpan metadata pemakaian, status, model, dan token. PDF/OCR, embedding, serta penyimpanan cloud draft belum diaktifkan.</p>
+        <a href="https://github.com/galleryabah-source/mindmap-pro/blob/feat/ui-03i-ai-provider-gateway/docs/AI_KNOWLEDGE_STUDIO.md" target="_blank" rel="noreferrer">Baca kontrak pipeline dan batas keamanan</a>
       </section>
     </div>
   );
