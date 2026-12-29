@@ -50,6 +50,7 @@ import { parseStoredMapDocument, serializeMapDocument } from "@/lib/domain/docum
 import { addChildTopic, addCrossLink, deleteCrossLinks, deleteTopicSubtree, moveTopic, reparentTopic, updateTopicContent } from "@/lib/domain/graph-commands";
 import { fromCanonicalGraph, toCanonicalGraph } from "@/lib/domain/graph-adapter";
 import { createHistory, recordHistorySnapshot, redoHistory, syncHistoryPresent, undoHistory, type HistoryState } from "@/lib/domain/history";
+import { EDITOR_PREFERENCES_EVENT, readEditorPreferences, writeEditorPreferences, type EditorTheme } from "@/lib/client/editor-preferences";
 
 const STORAGE_KEY = "mindmap-pro:local-draft:v2";
 const LEGACY_STORAGE_KEY = "mindmap-pro:local-draft:v1";
@@ -79,6 +80,24 @@ export default function HomePage() {
   const [activeCloudMap, setActiveCloudMap] = useState<Pick<CloudMapDocument, "id" | "workspaceId" | "revision"> | null>(null);
   const importInputRef = useRef<HTMLInputElement>(null);
   const activeCloudMapId = activeCloudMap?.id ?? null;
+
+  useEffect(() => {
+    const applyStoredTheme = () => {
+      setDark(readEditorPreferences(window.localStorage).theme === "dark");
+    };
+    applyStoredTheme();
+    window.addEventListener(EDITOR_PREFERENCES_EVENT, applyStoredTheme);
+    return () => window.removeEventListener(EDITOR_PREFERENCES_EVENT, applyStoredTheme);
+  }, []);
+
+  const changeTheme = useCallback((theme: EditorTheme) => {
+    setDark(theme === "dark");
+    if (writeEditorPreferences(window.localStorage, { theme })) {
+      window.dispatchEvent(new Event(EDITOR_PREFERENCES_EVENT));
+    } else {
+      setNotice("Tema berubah untuk sesi ini, tetapi preferensi tidak dapat disimpan di browser.");
+    }
+  }, []);
 
   useEffect(() => {
     const handle = window.setTimeout(() => {
@@ -587,7 +606,7 @@ export default function HomePage() {
             <button className="tool-button" onClick={() => addTopic(false)}><Plus size={16} /><span>Topik</span></button>
             <button className="tool-button" onClick={() => addTopic(true)}><GitBranch size={16} /><span>Cabang</span></button>
             <button className="tool-button" onClick={() => setMobilePanel("outline")}><AlignLeft size={16} /><span>Outline</span></button>
-            <button className="icon-button theme-toggle" aria-label={dark ? "Aktifkan tema terang" : "Aktifkan tema gelap"} onClick={() => setDark((value) => !value)}>{dark ? <Sun size={17} /> : <Moon size={17} />}</button>
+            <button className="icon-button theme-toggle" aria-label={dark ? "Aktifkan tema terang" : "Aktifkan tema gelap"} onClick={() => changeTheme(dark ? "light" : "dark")}>{dark ? <Sun size={17} /> : <Moon size={17} />}</button>
             <button className="icon-button panel-toggle" aria-label={inspectorOpen ? "Sembunyikan panel properti" : "Tampilkan panel properti"} aria-expanded={inspectorOpen} onClick={() => setInspectorOpen((value) => !value)}><Menu size={17} /></button>
           </div>
         </div>
