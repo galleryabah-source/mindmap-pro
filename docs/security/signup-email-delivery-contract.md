@@ -74,7 +74,7 @@ The isolated CI proof against the pinned local Supabase Auth stack establishes t
 
 The proof checks identity equality, pending confirmation before verification, confirmed state after verification, trusted metadata before and after confirmation, and password sign-in. It uses only the isolated local Supabase stack and cleans up its test identity. It does not configure or send a real email, enable an HTTP route, or change the hosted project.
 
-This removes the need for the previously proposed signup-intent trigger bridge for this flow. Do not use `generateLink({ type: "signup" })` as a second step after Admin `createUser`; do not use `options.data` / `user_metadata` as an authorization or provisioning source. Keep server-side `app_metadata` assignment as the sole trusted application-context signal.
+This validates the Admin Auth create/confirm mechanism only; it does not remove the signup-intent trigger. The current branch migration requires the server to claim an intent first and pass its UUID plus matching email digest in trusted `app_metadata`. The CI lifecycle test must run after migrations and exercise that binding. Do not use `generateLink({ type: "signup" })` as a second step after Admin `createUser`; do not use `options.data` / `user_metadata` as an authorization or provisioning source. Keep server-side `app_metadata` assignment as the sole trusted application-context signal.
 
 ## Duplicate, resend, and recovery behavior
 
