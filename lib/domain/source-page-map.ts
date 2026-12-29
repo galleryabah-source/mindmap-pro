@@ -3,6 +3,8 @@ export type SourcePageSpan = {
   start: number;
   end: number;
   empty?: boolean;
+  method?: "pdf-text" | "ocr";
+  confidence?: number;
 };
 
 export function validateSourcePageSpans(
@@ -29,7 +31,13 @@ export function validateSourcePageSpans(
         ? (span.end as number) !== (span.start as number)
         : (span.end as number) === (span.start as number)
           || !sourceText.slice(span.start as number, span.end as number).trim())
-      || (span.empty !== undefined && typeof span.empty !== "boolean")) {
+      || (span.empty !== undefined && typeof span.empty !== "boolean")
+      || (span.method !== undefined && span.method !== "pdf-text" && span.method !== "ocr")
+      || (span.confidence !== undefined
+        && (typeof span.confidence !== "number" || !Number.isFinite(span.confidence)
+          || span.confidence < 0 || span.confidence > 100))
+      || (span.method === "ocr" && span.confidence === undefined)
+      || (span.method === "pdf-text" && span.confidence !== undefined)) {
       throw new Error(`Rentang halaman ke-${index + 1} tidak valid, tumpang tindih, atau di luar teks sumber.`);
     }
     previousEnd = span.end as number;
@@ -38,6 +46,8 @@ export function validateSourcePageSpans(
       start: span.start as number,
       end: span.end as number,
       ...(span.empty === true ? { empty: true } : {}),
+      ...(span.method === undefined ? {} : { method: span.method }),
+      ...(span.confidence === undefined ? {} : { confidence: span.confidence as number }),
     };
   });
 }

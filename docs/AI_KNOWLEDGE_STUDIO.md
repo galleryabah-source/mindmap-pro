@@ -95,7 +95,7 @@ Supported formats and limits:
 - PDF.js is used only through its Node display API to extract page text. Evaluation support is disabled, XFA is disabled, and parsing stops at errors. The application does not render the document, execute document actions, follow embedded links, or extract embedded files.
 - Password-protected/encrypted PDFs, malformed PDFs, page-limit violations, timeouts and PDFs with no native text layer are rejected with safe error codes.
 - Text is concatenated page-by-page with form-feed separators. A trusted page-span map records exact UTF-16 offsets for each page, including explicit empty-page entries. Citations that cross a page boundary are rejected.
-- Scanned/image-only PDFs are not sent to OCR automatically. They receive a clear “no extractable text” response until the separate OCR phase is implemented.
+- If the server finds no native text layer, AI Studio offers a browser-side OCR fallback. The PDF is rendered in the user browser; page images are passed directly to the local Tesseract worker and are not uploaded to an OCR vendor.
 
 **Shared controls:**
 - Multipart bodies are streamed and bounded to the PDF limit plus a fixed metadata allowance; declared and actual sizes are checked.
@@ -113,14 +113,26 @@ The AI generation endpoint verifies the signature, user, workspace, expiry and e
 
 After extraction, the user can review/edit the text. Editing switches provenance to manual input and clears the PDF token/page map. Changing workspace also clears PDF provenance. Source text is sent to the AI provider only after the separate Generate action, and only if the server-side AI feature flag is enabled.
 
-### Explicitly not included in UI-03O
 
-- OCR, image rendering or OCR confidence scoring.
-- DOCX, archives, embedded objects, macros, cloud file storage or background processing.
+### Browser-side Indonesian OCR (UI-03P)
+
+- Engine: `tesseract.js@7.0.0`; Indonesian model: `tessdata_fast/ind.traineddata`, pinned to commit `87416418657359cb625c412a48b6e1d6d41c29bd`.
+- The PDF.js worker, Tesseract worker and WASM core are fetched from version-pinned jsDelivr URLs. The Indonesian model is fetched from the same pinned GitHub model revision through jsDelivr. These are runtime asset requests; they do not contain the uploaded PDF or its rendered page images.
+- The browser uses PDF.js to render pages to an in-memory canvas, capped at 1,600 pixels on the longest side. Canvas memory is released after each page.
+- OCR is limited to 4 MB per PDF, 5 pages per OCR run, 200,000 extracted UTF-16 code units, and 60 seconds. Split larger scans into separate files.
+- Each page receives a page span, method `ocr`, and Tesseract's page-level confidence score (0–100). Scores below 75 are flagged for review. Confidence is a machine estimate, not a probability of correctness or proof of source authenticity.
+- The browser sends extracted OCR text and its page map to `POST /api/ai/source-document/ocr-provenance`. It does not send page images to that endpoint. The server validates workspace authorization, text bounds, page offsets, method and confidence ranges, then signs the submitted text hash and page map for the authenticated user/workspace.
+- Important trust boundary: the server can validate the structure and integrity of the submitted OCR result, but it cannot independently prove that the browser's OCR text matches the PDF pixels. Treat OCR provenance as client-reported extraction, not verified source evidence. A human must review and correct the text before AI generation or graph import.
+- The OCR quota reservation charges the exact UTF-8 bytes of extracted text, not a client-asserted PDF file size. Native PDF ingestion continues to charge the actual server-received PDF byte size.
+- Editing the text or changing workspace clears the signed OCR page map. AI generation still requires a separate explicit Generate action, and draft import remains a separate explicit action.
+- The OCR worker, WASM core and Indonesian model are external static assets. If the CDN or model endpoint is unavailable, OCR fails safely; manual text input and native PDF extraction remain available.
+
+### Explicitly not included in UI-03O / UI-03P
+
 - Automatic acceptance, graph mutation or cloud persistence of generated drafts.
-- A dedicated malware-scanning service or isolated external parser sandbox.
-
-OCR remains a separate phase. It must use an explicit engine/version and language pack, return per-page confidence and warnings, visibly mark uncertain text, and never represent low-confidence OCR as verified source evidence. Indonesian language-pack size and runtime must be measured before choosing the engine.
+- DOCX, archives, embedded objects, macros, cloud file storage or background OCR jobs.
+- Automatic OCR for mixed PDFs where only some pages have a native text layer; the current fallback is for PDFs with no extractable native text.
+- A dedicated malware-scanning service or isolated external PDF parser sandbox.
 
 ## Workspace authorization and extraction quota
 

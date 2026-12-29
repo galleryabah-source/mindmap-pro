@@ -86,7 +86,7 @@ export async function POST(request: Request) {
       || typeof body.value.sourceText !== "string"
       || body.value.sourceText.trim().length === 0
       || body.value.sourceText.length > AI_PROVIDER_LIMITS.maxSourceCharacters
-      || (body.value.extractionMethod !== "text" && body.value.extractionMethod !== "pdf-text" && body.value.extractionMethod !== "manual")) {
+      || (body.value.extractionMethod !== "text" && body.value.extractionMethod !== "pdf-text" && body.value.extractionMethod !== "ocr" && body.value.extractionMethod !== "manual")) {
       return graphProblemResponse(422, "INVALID_AI_INPUT", "Workspace, teks sumber, atau metode ekstraksi tidak valid. Batas teks sumber 50.000 karakter untuk generasi AI.");
     }
 
@@ -108,7 +108,7 @@ export async function POST(request: Request) {
     }
 
     let verifiedPageSpans: SourcePageSpan[] | undefined;
-    if (body.value.extractionMethod === "pdf-text") {
+    if (body.value.extractionMethod === "pdf-text" || body.value.extractionMethod === "ocr") {
       try {
         verifiedPageSpans = verifySourceProvenanceToken({
           token: body.value.sourceProvenanceToken,
@@ -123,7 +123,7 @@ export async function POST(request: Request) {
         return graphProblemResponse(422, "SOURCE_PROVENANCE_INVALID", "Provenance PDF tidak dapat diverifikasi.");
       }
     } else if (body.value.sourceProvenanceToken !== undefined) {
-      return graphProblemResponse(422, "SOURCE_PROVENANCE_INVALID", "Token provenance hanya berlaku untuk hasil ekstraksi PDF.");
+      return graphProblemResponse(422, "SOURCE_PROVENANCE_INVALID", "Token provenance hanya berlaku untuk hasil ekstraksi PDF atau OCR.");
     }
 
     providerConfig = getAIKnowledgeConfig();

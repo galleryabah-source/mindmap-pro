@@ -184,6 +184,16 @@ describe("AI source document route", () => {
     expect(supabase.rpc).not.toHaveBeenCalled();
   });
 
+  it("returns a safe no-native-text signal for scanned PDFs without reserving quota", async () => {
+    const response = await POST(uploadRequest(
+      new File([makeSinglePagePdf("")], "scanned.pdf", { type: "application/pdf" }),
+    ));
+    expect(response.status).toBe(422);
+    const payload = await response.json() as { error?: { code?: string } };
+    expect(payload.error?.code).toBe("PDF_NO_TEXT");
+    expect(supabase.rpc).not.toHaveBeenCalled();
+  });
+
   it("maps duplicate and exhausted document quotas to safe responses", async () => {
     supabase.rpc.mockResolvedValueOnce({ data: null, error: { code: "23505", message: "AI_SOURCE_DOCUMENT_DUPLICATE" } });
     const duplicate = await POST(uploadRequest(new File(["teks"], "memo.txt", { type: "text/plain" })));
