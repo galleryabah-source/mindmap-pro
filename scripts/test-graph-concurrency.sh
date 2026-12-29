@@ -31,7 +31,7 @@ trap cleanup EXIT
 
 psql "$DB_URL" -X -v ON_ERROR_STOP=1 >/dev/null <<SQL
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
-values ('$ACTOR_ID','authenticated','authenticated','concurrency-test@example.test','',now(),now());
+values ('$ACTOR_ID','authenticated','authenticated','concurrency-test-$RUN_SUFFIX@example.test','',now(),now());
 
 insert into mindmap.workspaces (id,name,slug,created_by)
 values ('$WORKSPACE_ID','Concurrency Test Workspace','concurrency-test-$RUN_SUFFIX','$ACTOR_ID');
