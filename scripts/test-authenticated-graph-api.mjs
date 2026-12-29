@@ -74,7 +74,7 @@ try {
 
   const unauthenticated = await request("/api/maps?workspaceId=aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa");
   if (unauthenticated.response.status !== 401) {
-    throw new Error(`Expected unauthenticated API request to return 401; got ${unauthenticated.response.status}`);
+    throw new Error(`Expected unauthenticated API request to return 401; got HTTP ${unauthenticated.response.status}; response=${JSON.stringify(unauthenticated.payload)}`);
   }
 
   const workspaceSlug = `auth-api-${suffix.toLowerCase().replace(/[^a-z0-9-]/g, "-")}`;
