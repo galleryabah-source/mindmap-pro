@@ -3,6 +3,8 @@ import {
   SourceDocumentError,
   AI_SOURCE_DOCUMENT_LIMITS,
 } from "@/lib/server/ai-source-document";
+import { AI_PDF_LIMITS, extractPdfDocument, PdfDocumentError } from "@/lib/server/ai-pdf-document";
+import { createSourceProvenanceToken, SourceProvenanceError } from "@/lib/server/ai-source-provenance";
 import {
   graphDatabaseErrorResponse,
   graphProblemResponse,
@@ -15,7 +17,7 @@ import { privateJson } from "@/lib/server/private-json";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const MAX_MULTIPART_BYTES = AI_SOURCE_DOCUMENT_LIMITS.maxFileBytes + 64_000;
+const MAX_MULTIPART_BYTES = AI_PDF_LIMITS.maxFileBytes + 64_000;
 
 async function readBoundedFormData(request: Request): Promise<FormData> {
   if (!request.body) throw new Error("INVALID_MULTIPART");
@@ -102,8 +104,10 @@ export async function POST(request: Request) {
   if (typeof workspaceId !== "string" || !isUuid(workspaceId)) {
     return graphProblemResponse(422, "INVALID_WORKSPACE", "Workspace tujuan tidak valid.");
   }
-  if (candidate.size > AI_SOURCE_DOCUMENT_LIMITS.maxFileBytes) {
-    return graphProblemResponse(413, "DOCUMENT_TOO_LARGE", "Ukuran file maksimal 1 MB.");
+  const isPdfUpload = candidate.name.toLowerCase().endsWith(".pdf");
+  const maxFileBytes = isPdfUpload ? AI_PDF_LIMITS.maxFileBytes : AI_SOURCE_DOCUMENT_LIMITS.maxFileBytes;
+  if (candidate.size > maxFileBytes) {
+    return graphProblemResponse(413, "DOCUMENT_TOO_LARGE", isPdfUpload ? "Ukuran PDF maksimal 5 MB." : "Ukuran file teks maksimal 1 MB.");
   }
 
   const { data: userData, error: userError } = await supabase.auth.getUser();
@@ -125,8 +129,36 @@ export async function POST(request: Request) {
 
   try {
     const bytes = new Uint8Array(await candidate.arrayBuffer());
+    const userId = userData.user.id;
+
+    if (isPdfUpload) {
+      const extracted = await extractPdfDocument(candidate.name, candidate.type, bytes);
+      const provenanceToken = createSourceProvenanceToken({
+        workspaceId,
+        userId,
+        sourceText: extracted.text,
+        pageSpans: extracted.pageSpans,
+      });
+      const { error: quotaError } = await supabase.rpc("reserve_ai_source_document_request", {
+        p_workspace_id: workspaceId,
+        p_request_key: requestKey,
+        p_file_bytes: bytes.byteLength,
+        p_file_extension: ".pdf",
+      });
+      if (quotaError) return mapDocumentQuotaError(quotaError);
+      return privateJson({
+        data: {
+          text: extracted.text,
+          metadata: extracted.metadata,
+          pageSpans: extracted.pageSpans,
+          provenanceToken,
+          quota: { maxDocumentsPerJakartaDay: 10, maxBytesPerJakartaDay: 10000000 },
+        },
+      });
+    }
+
     const extracted = extractTextDocument(candidate.name, candidate.type, bytes);
-    const extension = extracted.metadata.fileName.toLowerCase().match(/\.[a-z0-9]+$/)?.[0];
+    const extension = extracted.metadata.fileName.toLowerCase().match(/\\.[a-z0-9]+$/)?.[0];
     if (!extension) return graphProblemResponse(415, "UNSUPPORTED_DOCUMENT", "Ekstensi dokumen tidak didukung.");
 
     const { error: quotaError } = await supabase.rpc("reserve_ai_source_document_request", {
@@ -145,6 +177,9 @@ export async function POST(request: Request) {
       },
     });
   } catch (cause) {
+    if (cause instanceof PdfDocumentError || cause instanceof SourceProvenanceError) {
+      return graphProblemResponse(cause.status, cause.code, cause.message);
+    }
     if (cause instanceof SourceDocumentError) {
       return graphProblemResponse(cause.status, cause.code, cause.message);
     }
