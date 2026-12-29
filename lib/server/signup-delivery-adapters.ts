@@ -152,3 +152,31 @@ export function createSupabaseSignupDeliveryDependencies(
     },
   };
 }
+
+
+export type SignupDeliveryReconciliation = "accepted" | "not_accepted" | "manual_review";
+
+/**
+ * Explicit reconciliation only. This function never sends mail; it records
+ * an operator/provider-evidence decision for a delivery_unknown outbox item.
+ */
+export async function resolveUnknownSignupConfirmation(input: {
+  outboxId: string;
+  resolution: SignupDeliveryReconciliation;
+  evidenceCode: string;
+}): Promise<void> {
+  if (!/^[A-Z0-9_]{3,80}$/.test(input.evidenceCode)) {
+    throw new Error("Signup delivery reconciliation evidence code is invalid.");
+  }
+
+  const admin = createAdminClient();
+  const { error } = await admin.rpc("resolve_unknown_signup_confirmation", {
+    p_outbox_id: input.outboxId,
+    p_resolution: input.resolution,
+    p_evidence_code: input.evidenceCode,
+  });
+
+  if (error) {
+    throw new Error("Signup delivery reconciliation could not be persisted.");
+  }
+}
