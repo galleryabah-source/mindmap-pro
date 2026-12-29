@@ -135,7 +135,7 @@ begin
   where o.signup_intent_id = i.id and o.state = 'delivery_unknown'
     and i.state = 'sending';
 
-  select o.*, i.auth_user_id into v_item, v_auth_user_id
+  select o, i.auth_user_id into v_item, v_auth_user_id
   from mindmap_private.signup_delivery_outbox o
   join mindmap_private.signup_intents i on i.id = o.signup_intent_id
   where o.state = 'pending' and o.next_attempt_at <= pg_catalog.now()
