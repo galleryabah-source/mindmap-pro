@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(8);
+select plan(10);
 
 select has_table('mindmap', 'signup_rate_limit_buckets',
   'signup throttle uses a durable database bucket table');
