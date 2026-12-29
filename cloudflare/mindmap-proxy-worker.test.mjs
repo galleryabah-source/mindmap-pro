@@ -16,6 +16,7 @@ function incomingRequest(overrides = {}) {
       method: overrides.method ?? "POST",
       headers: {
         "cf-connecting-ip": overrides.ip ?? "203.0.113.42",
+        "x-mindmap-client-ip": "198.51.100.88",
         "x-real-ip": "198.51.100.99",
         "x-forwarded-for": "198.51.100.99, 192.0.2.55",
         "true-client-ip": "198.51.100.99",
@@ -47,7 +48,8 @@ describe("Cloudflare proxy Worker", () => {
     expect(forwarded.url).toBe(
       "https://origin.internal.example.net/api/auth/signup?next=%2Fworkspace",
     );
-    expect(forwarded.headers.get("cf-connecting-ip")).toBe("203.0.113.42");
+    expect(forwarded.headers.get("cf-connecting-ip")).toBeNull();
+    expect(forwarded.headers.get("x-mindmap-client-ip")).toBe("203.0.113.42");
     expect(forwarded.headers.get("x-forwarded-for")).toBeNull();
     expect(forwarded.headers.get("x-real-ip")).toBeNull();
     expect(forwarded.headers.get("true-client-ip")).toBeNull();
