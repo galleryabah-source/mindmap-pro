@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { AlertCircle, ArrowDownToLine, CheckCircle2, FileText, LoaderCircle, ShieldCheck, Sparkles, WandSparkles } from "lucide-react";
+import { AlertCircle, ArrowDownToLine, CheckCircle2, FileText, LoaderCircle, ShieldCheck, Sparkles, Upload, WandSparkles } from "lucide-react";
 import {
   knowledgeDraftToCanonicalGraph,
   validateKnowledgeDraft,
@@ -36,6 +36,7 @@ const EXAMPLE_DRAFT = {
 type ValidatedPreview = { draft: KnowledgeDraft; graph: CanonicalGraph };
 type WorkspaceOption = { id: string; name: string };
 type GenerationResponse = { data?: { draft?: unknown; usage?: { model?: string; promptTokens?: number | null; completionTokens?: number | null } }; error?: { message?: string } };
+type SourceDocumentResponse = { data?: { text?: string; metadata?: { fileName: string; mediaType: string; byteSize: number; characterCount: number; sha256: string; extractionMethod: "text" } }; error?: { message?: string } };
 
 export function AIStudioPanel() {
   const [sourceText, setSourceText] = useState("");
@@ -49,6 +50,9 @@ export function AIStudioPanel() {
   const [providerChecked, setProviderChecked] = useState(false);
   const [aiMaxSourceCharacters, setAiMaxSourceCharacters] = useState(50000);
   const [isGenerating, setIsGenerating] = useState(false);
+  const [isExtracting, setIsExtracting] = useState(false);
+  const [sourceExtractionMethod, setSourceExtractionMethod] = useState<"text" | "manual">("manual");
+  const [sourceDocument, setSourceDocument] = useState<NonNullable<SourceDocumentResponse["data"]>["metadata"] | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -85,6 +89,8 @@ export function AIStudioPanel() {
 
   function loadExample() {
     setSourceText(EXAMPLE_SOURCE);
+    setSourceExtractionMethod("manual");
+    setSourceDocument(null);
     setDraftJson(JSON.stringify(EXAMPLE_DRAFT, null, 2));
     setPreview(null);
     setError("");
@@ -106,6 +112,31 @@ export function AIStudioPanel() {
     }
   }
 
+  async function importSourceDocument(file: File) {
+    setIsExtracting(true);
+    setError("");
+    setNotice("");
+    setPreview(null);
+    try {
+      const form = new FormData();
+      form.set("file", file);
+      const response = await fetch("/api/ai/source-document", { method: "POST", body: form });
+      const payload = await response.json() as SourceDocumentResponse;
+      if (!response.ok || typeof payload.data?.text !== "string" || !payload.data.metadata) {
+        throw new Error(payload.error?.message ?? "Dokumen tidak dapat diekstrak.");
+      }
+      setSourceText(payload.data.text);
+      setSourceExtractionMethod("text");
+      setSourceDocument(payload.data.metadata);
+      setDraftJson("");
+      setNotice(`Dokumen ${payload.data.metadata.fileName} berhasil diekstrak sebagai teks UTF-8. Konten tidak disimpan ke server.`);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Dokumen tidak dapat diekstrak.");
+    } finally {
+      setIsExtracting(false);
+    }
+  }
+
   async function generateWithAI() {
     if (!providerEnabled || !workspaceId || !sourceText.trim() || isGenerating) return;
     setIsGenerating(true);
@@ -122,7 +153,7 @@ export function AIStudioPanel() {
         body: JSON.stringify({
           workspaceId,
           sourceText,
-          extractionMethod: "manual",
+          extractionMethod: sourceExtractionMethod,
         }),
       });
       const payload = await response.json() as GenerationResponse;
@@ -185,7 +216,7 @@ export function AIStudioPanel() {
           </select>
         </div>
         <div className={styles.generationAction}>
-          <button className={styles.generateButton} type="button" onClick={generateWithAI} disabled={!providerEnabled || !workspaceId || !sourceText.trim() || sourceText.length > aiMaxSourceCharacters || isGenerating}>
+          <button className={styles.generateButton} type="button" onClick={generateWithAI} disabled={!providerEnabled || !workspaceId || !sourceText.trim() || sourceText.length > aiMaxSourceCharacters || isGenerating || isExtracting}>
             {isGenerating ? <LoaderCircle size={16} className={styles.spinner} aria-hidden="true" /> : <WandSparkles size={16} aria-hidden="true" />}
             {isGenerating ? "Menyusun draft..." : "Generate dengan AI"}
           </button>
@@ -209,21 +240,46 @@ export function AIStudioPanel() {
             </div>
             <span className={styles.counter}>{sourceStats.characters.toLocaleString("id-ID")} karakter</span>
           </div>
+          <div className={styles.documentImport}>
+            <label className={styles.uploadButton}>
+              {isExtracting ? <LoaderCircle size={15} className={styles.spinner} aria-hidden="true" /> : <Upload size={15} aria-hidden="true" />}
+              {isExtracting ? "Mengekstrak..." : "Unggah dokumen teks"}
+              <input
+                type="file"
+                accept=".txt,.md,.markdown,.csv,.tsv,text/plain,text/markdown,text/csv,text/tab-separated-values"
+                disabled={isExtracting || isGenerating}
+                onChange={(event) => {
+                  const file = event.target.files?.[0];
+                  if (file) void importSourceDocument(file);
+                  event.currentTarget.value = "";
+                }}
+              />
+            </label>
+            <span>TXT · MD · CSV · TSV · UTF-8 · maks. 1 MB</span>
+          </div>
+          {sourceDocument ? (
+            <div className={styles.documentMetadata}>
+              <FileText size={14} aria-hidden="true" />
+              <span>{sourceDocument.fileName} · {sourceDocument.byteSize.toLocaleString("id-ID")} byte · SHA-256 {sourceDocument.sha256.slice(0, 16)}…</span>
+            </div>
+          ) : null}
           <textarea
             className={styles.textarea}
             value={sourceText}
             onChange={(event) => {
               setSourceText(event.target.value);
+              setSourceExtractionMethod("manual");
+              setSourceDocument(null);
               setPreview(null);
               setError("");
             }}
             maxLength={200000}
             rows={12}
-            placeholder="Tempel teks dokumen di sini. Maksimal 200.000 karakter."
+            placeholder="Unggah TXT/MD/CSV/TSV atau tempel teks dokumen di sini. Maksimal 200.000 karakter."
             aria-label="Teks sumber"
           />
           <div className={styles.panelFooter}>
-            <span>{sourceStats.words.toLocaleString("id-ID")} kata · generasi AI mengirim teks ke provider setelah tombol Generate ditekan; batas AI 50.000 karakter.</span>
+            <span>{sourceStats.words.toLocaleString("id-ID")} kata · metode sumber: {sourceExtractionMethod === "text" ? "ekstraksi file UTF-8" : "input manual"}; AI mengirim teks hanya setelah Generate.</span>
           </div>
         </div>
 
@@ -317,8 +373,8 @@ export function AIStudioPanel() {
 
       <section className={styles.boundary}>
         <h3>Privasi dan batas implementasi</h3>
-        <p>Ketika Generate ditekan dan provider diaktifkan, teks sumber dikirim ke Vercel AI Gateway dan model yang dikonfigurasi. Jangan kirim data rahasia, kredensial, atau data pribadi yang tidak berwenang diproses. Teks sumber dan isi draft tidak disimpan dalam database; ledger hanya menyimpan metadata pemakaian, status, model, dan token. PDF/OCR, embedding, serta penyimpanan cloud draft belum diaktifkan.</p>
-        <a href="https://github.com/galleryabah-source/mindmap-pro/blob/feat/ui-03i-ai-provider-gateway/docs/AI_KNOWLEDGE_STUDIO.md" target="_blank" rel="noreferrer">Baca kontrak pipeline dan batas keamanan</a>
+        <p>Ketika Generate ditekan dan provider diaktifkan, teks sumber dikirim ke Vercel AI Gateway dan model yang dikonfigurasi. Jangan kirim data rahasia, kredensial, atau data pribadi yang tidak berwenang diproses. Teks sumber dan isi draft tidak disimpan dalam database; ledger hanya menyimpan metadata pemakaian, status, model, dan token. Unggah TXT/MD/CSV/TSV UTF-8 didukung tanpa penyimpanan file. PDF, DOCX, OCR, embedding, dan penyimpanan cloud draft belum diaktifkan.</p>
+        <a href="https://github.com/galleryabah-source/mindmap-pro/blob/feat/ui-03k-text-document-ingestion/docs/AI_KNOWLEDGE_STUDIO.md" target="_blank" rel="noreferrer">Baca kontrak pipeline dan batas keamanan</a>
       </section>
     </div>
   );
