@@ -31,12 +31,19 @@ In the shared Gallery Abah project Auth URL Configuration, set the Site URL to t
 
 Do not use a broad wildcard for arbitrary Vercel preview domains in production. Add specific preview URLs or use a controlled preview-domain pattern after reviewing Supabase's redirect security guidance.
 
+## Shared Auth registration boundary
+
+MindMap Pro and Gallery Abah reuse the same Supabase Auth user directory. MindMap Pro registration sends the non-authoritative signup context `app_context: "mindmap-pro"`. The shared `public.handle_new_user()` trigger uses this marker only to avoid creating an unrelated Gallery Abah POS `public.user_profiles` row for MindMap Pro registrations. Signups without this marker retain the legacy Gallery Abah profile-creation behavior.
+
+This signup context is not an authorization claim and must never be used to grant workspace roles, app permissions, or data access. MindMap Pro authorization is enforced exclusively by the `mindmap.workspace_members` membership rows, authenticated RPCs, and RLS. The trigger function's direct EXECUTE privilege is revoked from browser roles. Existing Gallery Abah profiles and Auth users are not rewritten.
+
 ## Database and Auth prerequisites
 
 - Reuse the existing Gallery Abah Supabase project, while keeping all MindMap Pro data in the isolated `mindmap` schema and private helpers in `mindmap_private`.
 - Apply the versioned MindMap Pro migrations only after verifying the project reference and region.
 - Confirm Data API exposure for the required schema, grants, and RLS policies separately.
 - Keep email confirmation enabled unless a deliberate security decision changes it.
+- Verify that a MindMap Pro signup does not create a Gallery Abah POS profile, while legacy Gallery Abah signups without an app marker retain their current profile behavior.
 - Test sign-up, duplicate registration, invalid credentials, unconfirmed email, callback failure, session refresh, logout, and session expiry.
 - Verify first workspace creation, owner membership, RLS isolation and cloud map save/reload with two separate test users.
 - Do not use demo credentials or fake cloud records.
