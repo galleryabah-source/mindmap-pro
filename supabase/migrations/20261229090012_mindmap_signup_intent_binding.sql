@@ -16,7 +16,7 @@ create table if not exists mindmap_private.signup_intents (
   updated_at timestamptz not null default pg_catalog.now(),
   failure_code text check (failure_code is null or length(failure_code) <= 80),
   constraint signup_intents_identity_state_check
-    check ((auth_user_id is null and state in ('reserved', 'expired', 'failed_permanent'))
+    check ((auth_user_id is null and state in ('reserved', 'expired', 'failed_permanent', 'manual_review'))
       or (auth_user_id is not null and state not in ('reserved', 'expired')))
 );
 
