@@ -1,4 +1,5 @@
 import { assertCanonicalGraph, type CanonicalGraph } from "./graph-commands";
+import { resolveSourcePage, validateSourcePageSpans, type SourcePageSpan } from "./source-page-map";
 
 export const AI_DRAFT_LIMITS = {
   sourceCharacters: 200_000,
@@ -54,7 +55,7 @@ function boundedString(value: unknown, max: number, required = false): value is 
     && (!required || value.trim().length > 0);
 }
 
-function assertSourceReference(value: unknown, sourceText: string, topicId: string): SourceReference {
+function assertSourceReference(value: unknown, sourceText: string, topicId: string, pageSpans?: readonly SourcePageSpan[]): SourceReference {
   if (!isRecord(value)
     || !Number.isSafeInteger(value.start)
     || !Number.isSafeInteger(value.end)
@@ -67,16 +68,22 @@ function assertSourceReference(value: unknown, sourceText: string, topicId: stri
     || (value.section !== undefined && !boundedString(value.section, 300))) {
     throw new Error(`Referensi sumber topik ${topicId} tidak valid atau tidak cocok dengan teks sumber.`);
   }
+  const resolvedPage = pageSpans
+    ? resolveSourcePage(value.start as number, value.end as number, pageSpans)
+    : null;
+  if (value.page !== undefined && value.page !== resolvedPage) {
+    throw new Error(`Nomor halaman kutipan topik ${topicId} tidak cocok dengan pemetaan halaman sumber.`);
+  }
   return {
     start: value.start as number,
     end: value.end as number,
     quote: value.quote,
-    ...(value.page === undefined ? {} : { page: value.page as number }),
+    ...(resolvedPage === null ? {} : { page: resolvedPage }),
     ...(value.section === undefined ? {} : { section: value.section as string }),
   };
 }
 
-export function validateKnowledgeDraft(input: unknown, sourceText: string): KnowledgeDraft {
+export function validateKnowledgeDraft(input: unknown, sourceText: string, pageSpansInput?: unknown): KnowledgeDraft {
   if (!boundedString(sourceText, AI_DRAFT_LIMITS.sourceCharacters, true) || !sourceText.trim()) {
     throw new Error("Teks sumber wajib diisi dan maksimal 200.000 karakter.");
   }
@@ -92,6 +99,10 @@ export function validateKnowledgeDraft(input: unknown, sourceText: string): Know
     || !isRecord(input.provenance)) {
     throw new Error("Struktur draft pengetahuan tidak valid atau melewati batas.");
   }
+
+  const pageSpans = pageSpansInput === undefined
+    ? undefined
+    : validateSourcePageSpans(pageSpansInput, sourceText);
 
   const provenance = input.provenance;
   if (!boundedString(provenance.sourceId, 128, true)
