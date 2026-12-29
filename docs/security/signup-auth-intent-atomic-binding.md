@@ -1,6 +1,6 @@
 # ADR Supplement: Atomic Auth Identity-to-Signup Intent Binding
 
-- Status: Proposed for isolated local-Supabase proof only
+- Status: Implemented on the isolated security branch; local Supabase/pgTAP validation pending
 - Parent: `signup-idempotency-outbox-adr.md`
 - Scope: MindMap Pro signup identity recovery; no production authorization
 
@@ -104,4 +104,4 @@ Required database invariants:
 
 ## Decision
 
-This is the preferred candidate for closing the Auth-create/ledger-write crash window, subject to local Supabase proof. It supersedes the unverified assumption that an Auth user can always be safely recovered by searching the Admin user list. It is not yet an implementation and does not authorize production changes.
+The first implementation is present on the isolated security branch in `20261229090012_mindmap_signup_intent_binding.sql` with pgTAP coverage in `013_signup_intent_binding.test.sql`. It is not accepted until the migration and all rollback, digest-mismatch, duplicate-binding, privilege, and concurrency tests pass against disposable local Supabase. It does not authorize hosted migrations or production changes.
