@@ -78,6 +78,7 @@ const responseSchema = {
           explanation: { type: "string" },
           sourceReferences: {
             type: "array",
+            minItems: 1,
             maxItems: 30,
             items: {
               type: "object",
