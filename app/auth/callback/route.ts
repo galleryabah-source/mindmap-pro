@@ -3,11 +3,12 @@ import { createClient } from "@/lib/supabase/server";
 
 export const runtime = "nodejs";
 
-function redirectTo(request: NextRequest, pathname: string) {
+function redirectTo(request: NextRequest, pathname: string, error?: string) {
   const destination = request.nextUrl.clone();
   destination.pathname = pathname;
   destination.search = "";
   destination.hash = "";
+  if (error) destination.searchParams.set("error", error);
   return NextResponse.redirect(destination);
 }
 
@@ -29,7 +30,7 @@ export async function GET(request: NextRequest) {
     } catch {
       // Keep token and provider details out of the redirect response.
     }
-    return redirectTo(request, "/login?error=auth_callback");
+    return redirectTo(request, "/login", "auth_callback");
   }
 
   // Preserve the existing PKCE callback for the current public signup flow.
@@ -43,5 +44,5 @@ export async function GET(request: NextRequest) {
     }
   }
 
-  return redirectTo(request, "/login?error=auth_callback");
+  return redirectTo(request, "/login", "auth_callback");
 }
