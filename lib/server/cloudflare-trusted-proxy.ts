@@ -1,11 +1,13 @@
 import "server-only";
 
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { isIP } from "node:net";
 
 const TIMESTAMP_HEADER = "x-mindmap-proxy-timestamp";
 const SIGNATURE_HEADER = "x-mindmap-proxy-signature";
 const CLIENT_IP_HEADER = "x-mindmap-client-ip";
+const BODY_DIGEST_HEADER = "x-mindmap-body-sha256";
+const MAX_SIGNED_BODY_BYTES = 16 * 1024;
 const MAX_CLOCK_SKEW_SECONDS = 60;
 
 function readProxySecret(): string {
@@ -21,6 +23,7 @@ function canonicalMessage(input: {
   method: string;
   requestTarget: string;
   clientIp: string;
+  bodyDigest: string;
 }): string {
   return [
     "mindmap-cloudflare-proxy-v1",
@@ -28,7 +31,33 @@ function canonicalMessage(input: {
     input.method.toUpperCase(),
     input.requestTarget,
     input.clientIp,
+    input.bodyDigest,
   ].join("\n");
+}
+
+
+async function digestBoundedRequestBody(request: Pick<Request, "clone">): Promise<string> {
+  const clone = request.clone();
+  const hash = createHash("sha256");
+  if (!clone.body) return hash.digest("hex");
+
+  const reader = clone.body.getReader();
+  let totalBytes = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      totalBytes += value.byteLength;
+      if (totalBytes > MAX_SIGNED_BODY_BYTES) {
+        await reader.cancel();
+        throw new Error("Cloudflare proxy body exceeds the signed size limit.");
+      }
+      hash.update(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  return hash.digest("hex");
 }
 
 /**
@@ -38,15 +67,17 @@ function canonicalMessage(input: {
  * caller-supplied values. The origin must not be publicly reachable around
  * that Worker; enforce this separately with an origin firewall/Access policy.
  */
-export function getCloudflareTrustedClientFingerprint(
-  request: Pick<Request, "headers" | "method" | "url">,
-): string {
+export async function getCloudflareTrustedClientFingerprint(
+  request: Pick<Request, "headers" | "method" | "url" | "clone">,
+): Promise<string> {
   const secret = readProxySecret();
   const timestamp = request.headers.get(TIMESTAMP_HEADER) ?? "";
   const signature = request.headers.get(SIGNATURE_HEADER) ?? "";
   const clientIp = request.headers.get(CLIENT_IP_HEADER)?.trim() ?? "";
+  const suppliedBodyDigest = request.headers.get(BODY_DIGEST_HEADER) ?? "";
 
-  if (!/^\d{10}$/.test(timestamp) || isIP(clientIp) === 0 || !/^[a-f0-9]{64}$/.test(signature)) {
+  if (!/^\d{10}$/.test(timestamp) || isIP(clientIp) === 0 ||
+      !/^[a-f0-9]{64}$/.test(signature) || !/^[a-f0-9]{64}$/.test(suppliedBodyDigest)) {
     throw new Error("Cloudflare proxy identity is invalid.");
   }
 
@@ -64,12 +95,18 @@ export function getCloudflareTrustedClientFingerprint(
     throw new Error("Cloudflare proxy request URL is invalid.");
   }
 
+  const actualBodyDigest = await digestBoundedRequestBody(request);
+  if (actualBodyDigest !== suppliedBodyDigest) {
+    throw new Error("Cloudflare proxy body digest is invalid.");
+  }
+
   const expected = createHmac("sha256", secret)
     .update(canonicalMessage({
       timestamp,
       method: request.method,
       requestTarget,
       clientIp,
+      bodyDigest: actualBodyDigest,
     }))
     .digest();
 
