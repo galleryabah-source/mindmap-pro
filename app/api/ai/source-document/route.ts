@@ -107,7 +107,7 @@ export async function POST(request: Request) {
   const isPdfUpload = candidate.name.toLowerCase().endsWith(".pdf");
   const maxFileBytes = isPdfUpload ? AI_PDF_LIMITS.maxFileBytes : AI_SOURCE_DOCUMENT_LIMITS.maxFileBytes;
   if (candidate.size > maxFileBytes) {
-    return graphProblemResponse(413, "DOCUMENT_TOO_LARGE", isPdfUpload ? "Ukuran PDF maksimal 5 MB." : "Ukuran file teks maksimal 1 MB.");
+    return graphProblemResponse(413, "DOCUMENT_TOO_LARGE", isPdfUpload ? "Ukuran PDF maksimal 4 MB." : "Ukuran file teks maksimal 1 MB.");
   }
 
   const { data: userData, error: userError } = await supabase.auth.getUser();
