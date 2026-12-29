@@ -7,7 +7,7 @@ describe("Supabase public authentication configuration", () => {
   it("fails closed when the dedicated project URL or publishable key is absent", () => {
     vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "");
     vi.stubEnv("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", "");
-    expect(() => getSupabasePublicEnv()).toThrow(/dedicated MindMap Pro project/i);
+    expect(() => getSupabasePublicEnv()).toThrow(/shared Gallery Abah Supabase project/i);
   });
 
   it("accepts a valid HTTPS project URL and publishable key", () => {
