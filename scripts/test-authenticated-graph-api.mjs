@@ -12,6 +12,7 @@ if (!supabaseUrl || !anonKey || !serviceRoleKey) {
 
 const admin = createClient(supabaseUrl, serviceRoleKey, {
   auth: { autoRefreshToken: false, persistSession: false },
+  db: { schema: "mindmap" },
 });
 const suffix = `${Date.now()}-${Math.random().toString(16).slice(2)}`;
 const users = [];
@@ -33,6 +34,7 @@ async function createSession(label) {
 
   const cookies = new Map();
   const sessionClient = createServerClient(supabaseUrl, anonKey, {
+    db: { schema: "mindmap" },
     cookies: {
       getAll() {
         return [...cookies.entries()].map(([name, value]) => ({ name, value }));
