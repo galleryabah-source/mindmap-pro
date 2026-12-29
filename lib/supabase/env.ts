@@ -15,8 +15,13 @@ export function getSupabasePublicEnv() {
     throw new Error("NEXT_PUBLIC_SUPABASE_URL must be a valid absolute URL.");
   }
 
-  if (parsedUrl.protocol !== "https:" && parsedUrl.hostname !== "localhost") {
-    throw new Error("Supabase URL must use HTTPS outside localhost.");
+  const isLoopbackHost =
+    parsedUrl.hostname === "localhost" ||
+    parsedUrl.hostname === "127.0.0.1" ||
+    parsedUrl.hostname === "[::1]";
+
+  if (parsedUrl.protocol !== "https:" && !isLoopbackHost) {
+    throw new Error("Supabase URL must use HTTPS outside loopback hosts.");
   }
 
   return { url: parsedUrl.origin, publishableKey };
