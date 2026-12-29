@@ -6,7 +6,7 @@ create or replace function public.handle_new_user()
 returns trigger
 language plpgsql
 security definer
-set search_path = 'public'
+set search_path = ''
 as $function$
 begin
   if coalesce(new.raw_user_meta_data ->> 'app_context', 'galleryabah') = 'galleryabah' then
@@ -14,7 +14,7 @@ begin
     values (
       new.id,
       new.email,
-      coalesce(new.raw_user_meta_data ->> 'display_name', split_part(coalesce(new.email, ''), '@', 1)),
+      coalesce(new.raw_user_meta_data ->> 'display_name', pg_catalog.split_part(coalesce(new.email, ''), '@', 1)),
       'kasir',
       true
     )
@@ -29,6 +29,8 @@ drop trigger if exists on_auth_user_created on auth.users;
 create trigger on_auth_user_created
 after insert on auth.users
 for each row execute function public.handle_new_user();
+
+revoke all on function public.handle_new_user() from public, anon, authenticated;
 
 comment on function public.handle_new_user() is
   'Creates Gallery Abah POS profiles for legacy/default Gallery Abah registrations; explicitly tagged MindMap Pro signups do not create POS profiles.';
