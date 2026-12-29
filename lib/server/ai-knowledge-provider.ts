@@ -5,10 +5,10 @@ import {
 
 export const AI_GATEWAY_ENDPOINT = "https://ai-gateway.vercel.sh/v1/chat/completions";
 export const AI_PROVIDER_LIMITS = {
-  maxSourceCharacters: 200_000,
-  maxRequestsPerJakartaDay: 3,
-  maxSourceCharactersPerJakartaDay: 300_000,
-  maxOutputTokens: 6_000,
+  maxSourceCharacters: 50_000,
+  maxRequestsPerJakartaDay: 2,
+  maxSourceCharactersPerJakartaDay: 100_000,
+  maxOutputTokens: 4_000,
   timeoutMs: 45_000,
 } as const;
 
