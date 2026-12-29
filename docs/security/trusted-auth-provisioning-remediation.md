@@ -49,3 +49,9 @@ No hosted Supabase project, production database, Auth setting, or Vercel environ
 ## Implementation note
 
 The Auth table column is named `raw_app_meta_data` in `auth.users`. The trigger must read `NEW.raw_app_meta_data`; `NEW.app_metadata` is not a column on the Auth user row. The migration has been corrected accordingly. This is covered by the latest exact-head CI run and must pass before this branch is considered viable.
+
+## Callback groundwork
+
+The existing callback route now accepts Supabase's email token-hash confirmation format in addition to the existing PKCE `code` callback. It verifies the hash through the cookie-aware SSR client, redirects only to a same-origin dashboard/login path, and removes query parameters (including the one-time token) from the redirect URL.
+
+This is callback compatibility groundwork only. It does not provision trusted app metadata, send confirmation email, or prove the complete signup lifecycle. The confirmation email template and delivery configuration still require an approved operational email path and end-to-end testing.
