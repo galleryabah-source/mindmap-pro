@@ -71,7 +71,7 @@ async function digestBoundedRequestBody(request: Pick<Request, "clone" | "body">
  * that Worker; enforce this separately with an origin firewall/Access policy.
  */
 export async function getCloudflareTrustedClientFingerprint(
-  request: Pick<Request, "headers" | "method" | "url" | "clone">,
+  request: Pick<Request, "headers" | "method" | "url" | "clone" | "body">,
 ): Promise<string> {
   const secret = readProxySecret();
   const timestamp = request.headers.get(TIMESTAMP_HEADER) ?? "";
