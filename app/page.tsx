@@ -579,7 +579,7 @@ export default function HomePage() {
         <div className="rail-spacer" />
         <div className="rail-bottom">
           <button className="rail-link" onClick={() => setNotice("Panduan penggunaan akan tersedia di menu bantuan. Untuk saat ini, gunakan Dashboard untuk mengelola workspace.")}><CircleHelp size={17} /><span>Bantuan & panduan</span></button>
-          <button className="rail-link" disabled title="Pengaturan belum tersedia"><Settings2 size={17} /><span>Pengaturan</span><span className="new-pill">SEGERA</span></button>
+          <Link className="rail-link" href="/settings"><Settings2 size={17} /><span>Pengaturan</span></Link>
           <div className="profile-card local-mode-card"><div className="profile-avatar"><FolderOpen size={15} /></div><div className="profile-copy"><strong>Editor lokal</strong><span>Autosave di perangkat ini</span></div></div>
         </div>
       </aside>
