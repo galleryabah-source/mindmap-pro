@@ -134,6 +134,20 @@ export async function POST(request: Request) {
       p_error_code: null,
     });
     if (completionError) {
+      try {
+        await supabase.rpc("complete_ai_generation_request", {
+          p_request_key: requestId,
+          p_status: "failed",
+          p_provider: result.provider,
+          p_model: result.model,
+          p_prompt_tokens: result.promptTokens,
+          p_completion_tokens: result.completionTokens,
+          p_error_code: "AI_AUDIT_UNAVAILABLE",
+        });
+      } catch {
+        // Keep the original audit failure as the authoritative response.
+      }
+      reservationMade = false;
       return graphProblemResponse(503, "AI_AUDIT_UNAVAILABLE", "Hasil AI tidak dapat dikembalikan karena pencatatan audit belum berhasil.");
     }
     reservationMade = false;
@@ -152,15 +166,19 @@ export async function POST(request: Request) {
   } catch (error) {
     if (reservationMade && supabase && requestKey) {
       const providerError = error instanceof AIProviderError ? error : null;
-      await supabase.rpc("complete_ai_generation_request", {
-        p_request_key: requestKey,
-        p_status: "failed",
-        p_provider: "vercel-ai-gateway",
-        p_model: providerConfig?.model ?? null,
-        p_prompt_tokens: null,
-        p_completion_tokens: null,
-        p_error_code: providerError?.code ?? "AI_INTERNAL_ERROR",
-      });
+      try {
+        await supabase.rpc("complete_ai_generation_request", {
+          p_request_key: requestKey,
+          p_status: "failed",
+          p_provider: "vercel-ai-gateway",
+          p_model: providerConfig?.model ?? null,
+          p_prompt_tokens: null,
+          p_completion_tokens: null,
+          p_error_code: providerError?.code ?? "AI_INTERNAL_ERROR",
+        });
+      } catch {
+        // The request remains reserved and counted; never retry provider work automatically.
+      }
     }
     if (error instanceof AIProviderError) {
       return graphProblemResponse(error.status, error.code, error.message);
