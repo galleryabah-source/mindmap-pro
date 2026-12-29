@@ -27,7 +27,7 @@ function createSupabase(role = "editor") {
   return {
     auth: { getUser: vi.fn(async () => ({ data: { user: { id: "user-1" } }, error: null })) },
     from: vi.fn(() => query),
-    rpc: vi.fn(async () => ({ data: { request_id: "document-request-1" }, error: null })),
+    rpc: vi.fn(async () => ({ data: null as unknown, error: null as { code?: string; message?: string } | null })),
   };
 }
 
