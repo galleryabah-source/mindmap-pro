@@ -167,6 +167,42 @@ describe("AI knowledge generation route", () => {
     );
   });
 
+  it("passes signed OCR page spans and extraction method into the provider", async () => {
+    vi.stubEnv("AI_SOURCE_PROVENANCE_SECRET", "test-secret-with-at-least-32-characters");
+    const pageSpans = [{
+      page: 1,
+      start: 0,
+      end: sourceText.length,
+      method: "ocr" as const,
+      confidence: 68,
+    }];
+    const token = createSourceProvenanceToken({
+      workspaceId,
+      userId: "user-1",
+      sourceText,
+      pageSpans,
+    });
+    mocks.getConfig.mockReturnValue({ apiKey: "server-secret", model: "provider/model" });
+    mocks.generate.mockResolvedValue({
+      draft: { title: "OCR Draft", topics: [], edges: [], warnings: [], provenance: {} },
+      provider: "vercel-ai-gateway",
+      model: "provider/model",
+      promptTokens: 1,
+      completionTokens: 1,
+    });
+    const response = await POST(request({
+      workspaceId,
+      sourceText,
+      extractionMethod: "ocr",
+      sourceProvenanceToken: token,
+    }));
+    expect(response.status).toBe(200);
+    expect(mocks.generate).toHaveBeenCalledWith(
+      { apiKey: "server-secret", model: "provider/model" },
+      expect.objectContaining({ extractionMethod: "ocr", pageSpans }),
+    );
+  });
+
   it("reserves quota, calls the server adapter and finalizes the audit ledger", async () => {
     const draft = {
       title: "Tujuan",
