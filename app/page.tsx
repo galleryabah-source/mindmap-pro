@@ -53,6 +53,7 @@ import { createHistory, recordHistorySnapshot, redoHistory, syncHistoryPresent, 
 const STORAGE_KEY = "mindmap-pro:local-draft:v2";
 const LEGACY_STORAGE_KEY = "mindmap-pro:local-draft:v1";
 const RECOVERY_STORAGE_KEY = "mindmap-pro:local-draft:recovery";
+const CLOUD_DRAFT_PREFIX = "mindmap-pro:cloud-draft:v1";
 
 type SavedMap = { nodes: Node[]; edges: Edge[]; title: string };
 
@@ -125,7 +126,8 @@ export default function HomePage() {
     const handle = window.setTimeout(() => {
       try {
         const payload = serializeMapDocument(title, nodes, edges);
-        window.localStorage.setItem(STORAGE_KEY, payload);
+        const targetKey = activeCloudMap ? `${CLOUD_DRAFT_PREFIX}:${activeCloudMap.id}` : STORAGE_KEY;
+        window.localStorage.setItem(targetKey, payload);
         window.localStorage.removeItem(LEGACY_STORAGE_KEY);
         setSaveState("saved");
       } catch {
@@ -134,7 +136,7 @@ export default function HomePage() {
       }
     }, 350);
     return () => window.clearTimeout(handle);
-  }, [nodes, edges, title, ready, restoreSafe]);
+  }, [nodes, edges, title, ready, restoreSafe, activeCloudMap?.id]);
 
   const copyPageLink = useCallback(async () => {
     try {
@@ -174,6 +176,30 @@ export default function HomePage() {
   const handleCloudMapSaved = useCallback((revision: number) => {
     setActiveCloudMap((current) => current ? { ...current, revision } : current);
   }, []);
+
+  const useLocalDraft = useCallback(() => {
+    try {
+      const raw = window.localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const restored = parseStoredMapDocument(JSON.parse(raw) as unknown);
+        setNodes(restored.nodes);
+        setEdges(restored.edges);
+        setTitle(restored.title);
+        setHistory(createHistory({ nodes: restored.nodes, edges: restored.edges, title: restored.title }));
+        setSelectedId("root");
+      } else {
+        setNodes(initialNodes);
+        setEdges(initialEdges);
+        setTitle("Ruang ide saya");
+        setHistory(createHistory({ nodes: initialNodes, edges: initialEdges, title: "Ruang ide saya" }));
+        setSelectedId("root");
+      }
+      setActiveCloudMap(null);
+      setNotice("Kembali ke draft lokal perangkat ini. Data cloud tidak diubah.");
+    } catch {
+      setNotice("Draft lokal tidak dapat dipulihkan. File asli tetap dipertahankan; gunakan impor atau recovery.");
+    }
+  }, [setNodes, setEdges]);
 
   const selectedNode = useMemo(
     () => nodes.find((node) => node.id === selectedId) ?? null,
@@ -493,6 +519,7 @@ export default function HomePage() {
           onOpenMap={applyCloudDocument}
           onMapCreated={applyCloudDocument}
           onMapSaved={handleCloudMapSaved}
+          onUseLocalDraft={useLocalDraft}
         />
         <div className="rail-section-label">{outlineOpen ? "WORKSPACE" : "WS"}</div>
         <nav className="rail-nav">
@@ -512,7 +539,7 @@ export default function HomePage() {
 
       <section className="main-column">
         <header className="topbar">
-          <div className="breadcrumb"><span>Workspace</span><ArrowRight size={13} /><strong>{title}</strong><button className="icon-button tiny"><ChevronDown size={14} /></button></div>
+          <div className="breadcrumb"><span>Workspace</span><ArrowRight size={13} /><strong>{title}</strong><button className="icon-button tiny" aria-label="Pilih workspace" onClick={() => document.getElementById("workspace-picker-trigger")?.click()}><ChevronDown size={14} /></button></div>
           <div className="topbar-actions">
             <div className={saveState === "saved" ? "save-indicator is-saved" : "save-indicator"}><span className="save-dot" />{saveState === "saved" ? "Tersimpan lokal" : saveState === "error" ? "Gagal menyimpan" : "Menyimpan…"}</div>
             <button className="icon-button" aria-label="Undo" onClick={undo} disabled={!history.past.length}><Undo2 size={17} /></button>
@@ -526,7 +553,7 @@ export default function HomePage() {
         </header>
 
         <div className="map-toolbar">
-          <div className="map-title-group"><input className="map-title-input" value={title} onFocus={remember} onChange={(event) => setTitle(event.target.value)} aria-label="Nama mind map" /><div className="map-meta"><span className="privacy-dot" /> Pribadi <span className="meta-separator">·</span> Diperbarui otomatis</div></div>
+          <div className="map-title-group"><input className="map-title-input" value={title} onFocus={remember} onChange={(event) => setTitle(event.target.value)} aria-label="Nama mind map" /><div className="map-meta"><span className="privacy-dot" /> {activeCloudMap ? `Cloud revisi ${activeCloudMap.revision}` : "Draft lokal"} <span className="meta-separator">·</span> {activeCloudMap ? "Simpan cloud manual" : "Autosave perangkat"}</div></div>
           <div className="map-tools">
             <button className="tool-button" onClick={() => addTopic(false)}><Plus size={16} /><span>Topik</span></button>
             <button className="tool-button" onClick={() => addTopic(true)}><GitBranch size={16} /><span>Cabang</span></button>
