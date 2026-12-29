@@ -29,15 +29,20 @@ describe("trusted signup adapters", () => {
   });
 
   it("claims an intent using digests and creates a trusted unconfirmed Auth identity", async () => {
-    rpc.mockResolvedValue({
-      data: {
-        kind: "claimed",
-        intent_id: "intent-123",
-        auth_user_id: null,
-        state: "reserved",
-      },
-      error: null,
-    });
+    rpc
+      .mockResolvedValueOnce({
+        data: {
+          kind: "claimed",
+          intent_id: "intent-123",
+          auth_user_id: null,
+          state: "reserved",
+        },
+        error: null,
+      })
+      .mockResolvedValueOnce({
+        data: { kind: "enqueued", outbox_id: "outbox-123" },
+        error: null,
+      });
     createUser.mockResolvedValue({
       data: { user: { id: "auth-user-123", email: "person@example.com" } },
       error: null,
