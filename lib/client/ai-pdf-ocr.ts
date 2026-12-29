@@ -138,16 +138,16 @@ export async function extractScannedPdfInBrowser(
       const lowConfidencePages: number[] = [];
       let text = "";
 
-      for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber += 1) {
+      for (let pageNumber = 1; pageNumber <= pdfDocument.numPages; pageNumber += 1) {
         if (timedOut) {
           throw new BrowserPdfOcrError("OCR melewati batas waktu.", "OCR_TIMEOUT");
         }
 
         onProgress?.({
           page: pageNumber,
-          totalPages: pdf.numPages,
-          status: `Merender halaman ${pageNumber} dari ${pdf.numPages}`,
-          progress: (pageNumber - 1) / pdf.numPages,
+          totalPages: pdfDocument.numPages,
+          status: `Merender halaman ${pageNumber} dari ${pdfDocument.numPages}`,
+          progress: (pageNumber - 1) / pdfDocument.numPages,
         });
 
         const page = await pdfDocument.getPage(pageNumber);
@@ -202,9 +202,9 @@ export async function extractScannedPdfInBrowser(
           }
           onProgress?.({
             page: pageNumber,
-            totalPages: pdf.numPages,
+            totalPages: pdfDocument.numPages,
             status: `OCR halaman ${pageNumber} selesai`,
-            progress: pageNumber / pdf.numPages,
+            progress: pageNumber / pdfDocument.numPages,
           });
         } finally {
           page.cleanup();
@@ -232,7 +232,7 @@ export async function extractScannedPdfInBrowser(
           mediaType: "application/pdf" as const,
           byteSize: file.size,
           characterCount: text.length,
-          pageCount: pdf.numPages,
+          pageCount: pdfDocument.numPages,
           extractionMethod: "ocr" as const,
           averageConfidence,
           lowConfidencePages,
