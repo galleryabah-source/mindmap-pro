@@ -42,7 +42,10 @@ async function getSignupBodyDigest(request) {
       if (done) break;
       totalBytes += value.byteLength;
       if (totalBytes > MAX_SIGNUP_BODY_BYTES) {
-        await reader.cancel();
+        await Promise.allSettled([
+          reader.cancel(),
+          request.body?.cancel() ?? Promise.resolve(),
+        ]);
         return { digest: null, tooLarge: true };
       }
       chunks.push(value);
