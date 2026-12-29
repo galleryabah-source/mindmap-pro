@@ -65,7 +65,8 @@ function trustedMetadataMatches(
 ): boolean {
   const metadata = user.app_metadata ?? {};
   return (
-    user.email?.trim().toLowerCase() === input.email &&\n    !user.email_confirmed_at &&
+    user.email?.trim().toLowerCase() === input.email &&
+    !user.email_confirmed_at &&
     metadata.app_context === "mindmap-pro" &&
     metadata.mindmap_signup_intent_id === input.intentId &&
     metadata.mindmap_signup_email_digest === input.emailDigest
