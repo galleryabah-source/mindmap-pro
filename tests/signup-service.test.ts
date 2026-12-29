@@ -106,6 +106,31 @@ describe("runTrustedSignup", () => {
     expect(deps.completeIntentAndEnqueueDelivery).not.toHaveBeenCalled();
   });
 
+  it("resumes the bound Auth identity after an expired intent lease instead of creating a duplicate", async () => {
+    const deps = makeDependencies({
+      claimSignupIntent: vi.fn().mockResolvedValue({
+        kind: "claimed",
+        intentId: "intent-123",
+        leaseToken: "new-lease-secret",
+        emailDigest: "a".repeat(64),
+        authUserId: "existing-auth-user",
+      }),
+    });
+
+    await runTrustedSignup(input, context, deps);
+
+    expect(deps.ensureUnconfirmedUser).toHaveBeenCalledWith({
+      email: "person@example.com",
+      password: input.password,
+      existingUserId: "existing-auth-user",
+      appMetadata: {
+        app_context: "mindmap-pro",
+        mindmap_signup_intent_id: "intent-123",
+        mindmap_signup_email_digest: "a".repeat(64),
+      },
+    });
+  });
+
   it("does not enqueue delivery when identity creation or recovery cannot be confirmed", async () => {
     const deps = makeDependencies({
       ensureUnconfirmedUser: vi.fn().mockResolvedValue({
