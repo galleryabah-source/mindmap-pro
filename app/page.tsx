@@ -568,7 +568,7 @@ export default function HomePage() {
         <header className="topbar">
           <div className="breadcrumb"><span>Workspace</span><ArrowRight size={13} /><strong>{title}</strong><button className="icon-button tiny" aria-label="Pilih workspace" onClick={() => document.getElementById("workspace-picker-trigger")?.click()}><ChevronDown size={14} /></button></div>
           <div className="topbar-actions">
-            <div className={saveState === "saved" ? "save-indicator is-saved" : "save-indicator"}><span className="save-dot" />{saveState === "saved" ? "Tersimpan lokal" : saveState === "error" ? "Gagal menyimpan" : "Menyimpan…"}</div>
+            <div className={saveState === "saved" ? "save-indicator is-saved" : "save-indicator"} role="status" aria-live="polite" aria-atomic="true"><span className="save-dot" />{saveState === "saved" ? "Tersimpan lokal" : saveState === "error" ? "Gagal menyimpan" : "Menyimpan…"}</div>
             <button className="icon-button" aria-label="Undo" onClick={undo} disabled={!history.past.length}><Undo2 size={17} /></button>
             <button className="icon-button" aria-label="Redo" onClick={redo} disabled={!history.future.length}><Redo2 size={17} /></button>
             <div className="topbar-divider" />
@@ -586,8 +586,8 @@ export default function HomePage() {
             <button className="tool-button" onClick={() => addTopic(false)}><Plus size={16} /><span>Topik</span></button>
             <button className="tool-button" onClick={() => addTopic(true)}><GitBranch size={16} /><span>Cabang</span></button>
             <button className="tool-button" onClick={() => setMobilePanel("outline")}><AlignLeft size={16} /><span>Outline</span></button>
-            <button className="icon-button theme-toggle" aria-label="Toggle theme" onClick={() => setDark((value) => !value)}>{dark ? <Sun size={17} /> : <Moon size={17} />}</button>
-            <button className="icon-button panel-toggle" aria-label="Toggle inspector" onClick={() => setInspectorOpen((value) => !value)}><Menu size={17} /></button>
+            <button className="icon-button theme-toggle" aria-label={dark ? "Aktifkan tema terang" : "Aktifkan tema gelap"} onClick={() => setDark((value) => !value)}>{dark ? <Sun size={17} /> : <Moon size={17} />}</button>
+            <button className="icon-button panel-toggle" aria-label={inspectorOpen ? "Sembunyikan panel properti" : "Tampilkan panel properti"} aria-expanded={inspectorOpen} onClick={() => setInspectorOpen((value) => !value)}><Menu size={17} /></button>
           </div>
         </div>
 
