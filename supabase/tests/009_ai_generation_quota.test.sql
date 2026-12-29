@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(9);
+select plan(8);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 values
@@ -21,7 +21,7 @@ select set_config('request.jwt.claim.sub','aaaaaaaa-1111-4111-8111-111111111111'
 select lives_ok($$
   select public.reserve_ai_generation_request(
     'cccccccc-3333-4333-8333-333333333333',
-    'ai-quota-request-0001', 100000
+    'ai-quota-request-0001', 50000
   );
 $$,'authorized editor reserves an AI generation request');
 
@@ -35,23 +35,16 @@ $$,'23505','AI_REQUEST_DUPLICATE','idempotency key cannot be reused');
 select lives_ok($$
   select public.reserve_ai_generation_request(
     'cccccccc-3333-4333-8333-333333333333',
-    'ai-quota-request-0002', 100000
+    'ai-quota-request-0002', 50000
   );
 $$,'second daily request is allowed');
 
-select lives_ok($$
+select throws_ok($
   select public.reserve_ai_generation_request(
     'cccccccc-3333-4333-8333-333333333333',
-    'ai-quota-request-0003', 100000
+    'ai-quota-request-0003', 1
   );
-$$,'third daily request is allowed at the character ceiling');
-
-select throws_ok($$
-  select public.reserve_ai_generation_request(
-    'cccccccc-3333-4333-8333-333333333333',
-    'ai-quota-request-0004', 1
-  );
-$$,'P0001','AI_QUOTA_EXCEEDED','fourth daily request is blocked atomically');
+$,'P0001','AI_QUOTA_EXCEEDED','third daily request is blocked atomically');
 
 select lives_ok($$
   select public.complete_ai_generation_request(
