@@ -30,11 +30,11 @@ describe("source page map OCR metadata", () => {
   });
 
   it("keeps empty OCR pages in the page map without inventing text", () => {
+    const text = "\\n\\f\\nHasil OCR halaman dua.";
     const spans: SourcePageSpan[] = [
       { page: 1, start: 0, end: 0, empty: true, method: "ocr", confidence: 0 },
-      { page: 2, start: 3, end: sourceText.length, method: "ocr", confidence: 85 },
+      { page: 2, start: 3, end: text.length, method: "ocr", confidence: 85 },
     ];
-    const text = "\\n\\f\\nHasil OCR halaman dua.";
     expect(validateSourcePageSpans(spans, text)).toEqual(spans);
     expect(resolveSourcePage(3, text.length, spans)).toBe(2);
   });
