@@ -32,7 +32,7 @@ describe("AI editor handoff", () => {
 
   it("revalidates the canonical graph before it can reach the editor", () => {
     const handoff = createAIEditorHandoff(initialGraph("Rencana"), now);
-    handoff.document.graph.nodes[0].data.label = "";
+    handoff.document.graph.nodes[0].parentId = "missing";
     expect(() => parseAIEditorHandoff(JSON.stringify(handoff), now)).toThrow();
   });
 });
