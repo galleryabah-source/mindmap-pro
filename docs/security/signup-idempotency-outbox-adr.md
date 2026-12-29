@@ -75,7 +75,7 @@ delivery_unknown
 
 A resend is a new, explicitly rate-limited delivery intent linked to the same Auth user, not a new identity creation.
 
-## Transaction and worker boundaries
+## Executable transition contract (pure code only)\n\n`lib/server/signup-state-machine.ts` now encodes the allowed lifecycle transitions as a pure function, with unit coverage in `tests/signup-state-machine.test.ts`. The tests explicitly prevent automatic resend after a lease timeout, require reconciliation of ambiguous provider outcomes, reject invalid transitions, and route exhausted retries or inconclusive reconciliation to manual review. This is a deterministic domain contract only: it performs no persistence, locking, worker scheduling, provider calls, or atomic compare-and-set. Production use still requires database-backed transactional enforcement and integration tests.\n\n## Transaction and worker boundaries
 
 1. Normalize and validate input without trusting client-supplied authorization metadata.
 2. Reserve rate-limit buckets and claim/create the signup intent atomically.
