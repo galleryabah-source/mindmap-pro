@@ -47,7 +47,7 @@ The database migration `20261229090010_mindmap_signup_rate_limit.sql` adds a sha
 
 The server adapter in `lib/server/signup-rate-limiter.ts` HMACs identifiers with the independent `SIGNUP_RATE_LIMIT_HMAC_SECRET` before calling the RPC. The database stores only 64-character digests; it never receives raw email addresses or network identifiers. The secret must contain at least 32 bytes and is server-only. Missing configuration, malformed RPC output, or database errors fail closed. The network fingerprint must come from a deployment-configured trusted proxy adapter; do not derive it from an arbitrary client-supplied header.
 
-Regression coverage is in `supabase/tests/012_signup_rate_limit.test.sql` and `tests/signup-rate-limiter.test.ts`. The HTTP route remains disabled until trusted proxy identity and all other production adapters are wired and end-to-end tested. The login UI now disables browser signup and displays a maintenance/security notice.
+Regression coverage is in `supabase/tests/012_signup_rate_limit.test.sql` and `tests/signup-rate-limiter.test.ts`. The HTTP route exists on the isolated branch but remains disabled by default until trusted proxy identity and all other production adapters are wired and end-to-end tested. The login UI now disables browser signup and displays a maintenance/security notice.
 
 ## Request-side signup orchestration
 
@@ -60,7 +60,7 @@ Regression coverage is in `supabase/tests/012_signup_rate_limit.test.sql` and `t
 
 The request service does not generate confirmation links, send email, or record provider delivery outcomes. Those responsibilities belong to a separate outbox worker. The current dependency contract has no concrete database adapter; its atomicity and crash-recovery guarantees are obligations of the future adapter, not behavior proven by the pure service tests.
 
-No signup HTTP endpoint is enabled. No in-memory limiter, fake production transport, or implicit provider default is supplied. The public browser signup remains unchanged until all adapters and the HTTP route are wired and end-to-end verified.
+The signup HTTP endpoint is present but disabled by default. No in-memory limiter, fake production transport, or implicit provider default is supplied. The browser signup control is disabled on this branch until all adapters and the HTTP route are wired and end-to-end verified.
 
 ## Verified Supabase Auth Admin lifecycle
 
@@ -196,7 +196,7 @@ Configuration:
 - Route the public application hostname through the Worker.
 - Do not expose the HMAC secret in browser variables, source control, or logs.
 
-The Worker file is a deployment artifact only; it has not been deployed or bound to a production hostname. The verifier is wired into the gated signup route. Direct-origin bypass protection, actual Cloudflare account configuration, and end-to-end request verification remain release gates. Do not enable signup until those are independently verified.
+The Worker file is a deployment artifact only; it has not been deployed or bound to a production hostname. The verifier is wired into the gated signup route. The Worker now requires an exact `MINDMAP_PUBLIC_HOST`, validates a distinct HTTPS origin, and signs the complete request target (pathname plus query string). Direct-origin bypass protection, actual Cloudflare account configuration, and end-to-end request verification remain release gates. Do not enable signup until those are independently verified.
 
 
 ## Gated Cloudflare-verified signup route
@@ -218,3 +218,15 @@ The endpoint is code-complete for isolated testing only. It has not been enabled
 ## Signup route hardening checkpoint
 
 The signup route now verifies the signed Cloudflare assertion before consuming the request body. It reads the body as a bounded stream and cancels once the 16 KiB limit is exceeded, preventing an unbounded `request.text()` allocation for oversized bodies. Regression coverage verifies the streamed-size rejection path. The route remains disabled by default.
+
+
+### Latest Cloudflare ingress hardening
+
+The Worker rejects requests whose hostname does not exactly match `MINDMAP_PUBLIC_HOST`. The signed canonical message now includes the complete request target (`pathname + search`) in addition to timestamp, method, and Cloudflare client IP; the origin verifier computes the same value. This prevents a signed assertion from being replayed against a modified query string. A regression test covers query tampering.
+
+Required Worker configuration:
+- `MINDMAP_PUBLIC_HOST`: exact public hostname routed to the Worker, without scheme or path.
+- `MINDMAP_ORIGIN`: distinct HTTPS origin restricted to Cloudflare ingress.
+- `CLOUDFLARE_PROXY_HMAC_SECRET`: high-entropy secret shared with the origin verifier.
+
+These are deployment instructions only. No Worker route, secret, DNS, firewall, or origin setting has been changed.
