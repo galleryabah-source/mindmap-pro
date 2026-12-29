@@ -1,6 +1,6 @@
 # ADR: Idempotent Signup and Durable Confirmation Delivery
 
-- Status: Intent ledger and atomic Auth binding implemented and validated on isolated branch; durable outbox adapter, signup route, and provider implementation pending
+- Status: Intent ledger and atomic Auth binding validated on isolated branch; transactional outbox schema/RPC groundwork added, with new pgTAP validation pending; worker runtime, signup route, and provider implementation pending
 - Scope: MindMap Pro signup orchestration on the isolated security branch
 - Related: `signup-email-delivery-contract.md`, trusted Supabase Admin lifecycle
 
@@ -137,3 +137,8 @@ The Auth Admin API and database do not share an application-level distributed tr
 ## Current disposition
 
 This ADR records a design contract and request-side orchestration interface only. It does not add signup-intent/outbox migrations, activate signup routes, configure an email provider, or authorize production changes. PR #81 remains Draft/HOLD until the remaining decisions and acceptance gates are completed.
+
+
+## Outbox implementation checkpoint
+
+Migration `20261229090013_mindmap_signup_delivery_outbox.sql` implements the private confirmation outbox and service-role RPCs for atomic enqueue, leased worker claim, outcome recording, and explicit reconciliation of ambiguous outcomes. A unique constraint enforces one confirmation-purpose row per signup intent. Worker lease expiry moves the row to `delivery_unknown`, not back to `pending`. This avoids duplicate email delivery after an ambiguous worker crash. The new migration and regression test remain branch-only until CI validates them; concrete worker/provider adapters and the public signup route are still not implemented.
