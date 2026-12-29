@@ -36,7 +36,7 @@ function canonicalMessage(input: {
 }
 
 
-async function digestBoundedRequestBody(request: Pick<Request, "clone">): Promise<string> {
+async function digestBoundedRequestBody(request: Pick<Request, "clone" | "body">): Promise<string> {
   const clone = request.clone();
   const hash = createHash("sha256");
   if (!clone.body) return hash.digest("hex");
@@ -49,7 +49,10 @@ async function digestBoundedRequestBody(request: Pick<Request, "clone">): Promis
       if (done) break;
       totalBytes += value.byteLength;
       if (totalBytes > MAX_SIGNED_BODY_BYTES) {
-        await reader.cancel();
+        await Promise.allSettled([
+          reader.cancel(),
+          request.body?.cancel() ?? Promise.resolve(),
+        ]);
         throw new Error("Cloudflare proxy body exceeds the signed size limit.");
       }
       hash.update(value);
