@@ -38,6 +38,19 @@ The provider adapter must be configured on the server. A missing or invalid conf
 8. Redirect only to a safe same-origin route. Remove token material from the final URL.
 
 
+## Signup orchestration groundwork
+
+The dependency-injected orchestration is implemented in `lib/server/signup-service.ts` with regression tests in `tests/signup-service.test.ts`. It enforces the sequence: durable attempt reservation, server-assigned trusted app metadata, confirmation-link generation, email delivery, and durable delivery-outcome recording. It returns a generic accepted result for account-creation and delivery failures to avoid disclosing account existence or provider details.
+
+This is not an enabled HTTP endpoint. The dependency contract deliberately requires:
+- a durable, atomic rate limiter shared across all app instances;
+- a Supabase Admin adapter that creates users with email unconfirmed and server-assigned `app_metadata`;
+- a confirmation-link adapter with a fixed same-origin callback;
+- a real email transport chosen and configured by an authorized operator;
+- a durable delivery-outcome store that supports recovery and resend without creating a duplicate Auth identity.
+
+No in-memory limiter, fake production transport, or implicit provider default is supplied. The public browser signup remains unchanged until all adapters and the HTTP route are wired and end-to-end verified.
+
 ## Duplicate, resend, and recovery behavior
 
 - Duplicate signup attempts must not disclose account existence.
