@@ -36,30 +36,6 @@ export class AIProviderError extends Error {
   }
 }
 
-type ProviderDraft = {
-  title: string;
-  topics: Array<{
-    draftId: string;
-    parentDraftId: string | null;
-    label: string;
-    explanation: string;
-    sourceReferences: Array<{
-      quote: string;
-      page: number | null;
-      section: string | null;
-    }>;
-  }>;
-  edges: Array<{
-    draftId: string;
-    sourceDraftId: string;
-    targetDraftId: string;
-    relationType: string;
-    label: string;
-    confidence: number;
-  }>;
-  warnings: string[];
-};
-
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -71,7 +47,7 @@ function boundedInteger(value: unknown): number | null {
 }
 
 export function getAIKnowledgeConfig(
-  env: NodeJS.ProcessEnv = process.env,
+  env: Record<string, string | undefined> = process.env,
 ): AIKnowledgeConfig | null {
   if (env.AI_KNOWLEDGE_ENABLED?.trim().toLowerCase() !== "true") return null;
   const apiKey = env.AI_GATEWAY_API_KEY?.trim();
