@@ -1,5 +1,5 @@
 import { requireAuthenticatedSupabase, graphDatabaseErrorResponse, graphProblemResponse, requireSameOriginMutation } from "@/lib/server/graph-route";
-import { isUuid, parseCanonicalGraph, parseCreateMapInput, parseGraphRpcResult, parseRequestId } from "@/lib/server/graph-api";
+import { isUuid, parseCreateMapInput, parseGraphRpcResult, parseRequestId } from "@/lib/server/graph-api";
 import { privateJson, readJsonBody } from "@/lib/server/private-json";
 
 export const runtime = "nodejs";

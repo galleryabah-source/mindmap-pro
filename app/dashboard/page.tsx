@@ -84,6 +84,7 @@ export default async function DashboardPage() {
                 <span className={workspaceStyles.workspaceMeta}>
                   Dibuat {new Date(workspace.created_at).toLocaleDateString("id-ID")}
                 </span>
+                <Link className={workspaceStyles.actionLink} href={`/?workspaceId=${encodeURIComponent(workspace.id)}`}>Buka workspace di editor <ArrowRight size={14} aria-hidden="true" /></Link>
               </article>
             ))}
           </div>

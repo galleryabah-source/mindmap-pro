@@ -31,7 +31,6 @@ import {
   LayoutTemplate,
   Menu,
   Moon,
-  MoreHorizontal,
   Plus,
   Search,
   Settings2,
@@ -43,6 +42,8 @@ import {
   X,
 } from "lucide-react";
 import { initialEdges, initialNodes } from "@/lib/demo-map";
+import { WorkspacePicker } from "@/app/components/editor/workspace-picker";
+import type { CloudMapDocument } from "@/lib/client/graph-persistence";
 import { parseStoredMapDocument, serializeMapDocument } from "@/lib/domain/document-lifecycle";
 import { addChildTopic, addCrossLink, deleteCrossLinks, deleteTopicSubtree, moveTopic, reparentTopic, updateTopicContent } from "@/lib/domain/graph-commands";
 import { fromCanonicalGraph, toCanonicalGraph } from "@/lib/domain/graph-adapter";
@@ -51,6 +52,7 @@ import { createHistory, recordHistorySnapshot, redoHistory, syncHistoryPresent, 
 const STORAGE_KEY = "mindmap-pro:local-draft:v2";
 const LEGACY_STORAGE_KEY = "mindmap-pro:local-draft:v1";
 const RECOVERY_STORAGE_KEY = "mindmap-pro:local-draft:recovery";
+const CLOUD_DRAFT_PREFIX = "mindmap-pro:cloud-draft:v1";
 
 type SavedMap = { nodes: Node[]; edges: Edge[]; title: string };
 
@@ -72,7 +74,9 @@ export default function HomePage() {
   const [restoreSafe, setRestoreSafe] = useState(false);
   const [recoveryBackupSafe, setRecoveryBackupSafe] = useState(false);
   const [notice, setNotice] = useState("");
+  const [activeCloudMap, setActiveCloudMap] = useState<Pick<CloudMapDocument, "id" | "workspaceId" | "revision"> | null>(null);
   const importInputRef = useRef<HTMLInputElement>(null);
+  const activeCloudMapId = activeCloudMap?.id ?? null;
 
   useEffect(() => {
     const handle = window.setTimeout(() => {
@@ -122,7 +126,8 @@ export default function HomePage() {
     const handle = window.setTimeout(() => {
       try {
         const payload = serializeMapDocument(title, nodes, edges);
-        window.localStorage.setItem(STORAGE_KEY, payload);
+        const targetKey = activeCloudMapId ? `${CLOUD_DRAFT_PREFIX}:${activeCloudMapId}` : STORAGE_KEY;
+        window.localStorage.setItem(targetKey, payload);
         window.localStorage.removeItem(LEGACY_STORAGE_KEY);
         setSaveState("saved");
       } catch {
@@ -131,7 +136,7 @@ export default function HomePage() {
       }
     }, 350);
     return () => window.clearTimeout(handle);
-  }, [nodes, edges, title, ready, restoreSafe]);
+  }, [nodes, edges, title, ready, restoreSafe, activeCloudMapId]);
 
   const copyPageLink = useCallback(async () => {
     try {
@@ -144,6 +149,57 @@ export default function HomePage() {
       setNotice("Tautan tidak dapat disalin. Salin alamat halaman melalui address bar browser.");
     }
   }, []);
+
+  const canonicalGraph = useMemo(() => {
+    try {
+      return toCanonicalGraph(title, nodes, edges);
+    } catch {
+      return null;
+    }
+  }, [title, nodes, edges]);
+
+  const applyCloudDocument = useCallback((document: CloudMapDocument) => {
+    const visual = fromCanonicalGraph(document.graph);
+    setNodes(visual.nodes);
+    setEdges(visual.edges);
+    setTitle(document.title);
+    setSelectedId("root");
+    setHistory(createHistory({ nodes: visual.nodes, edges: visual.edges, title: document.title }));
+    setActiveCloudMap({
+      id: document.id,
+      workspaceId: document.workspaceId,
+      revision: document.revision,
+    });
+    setNotice(`Mind map “${document.title}” dimuat dari cloud, revisi ${document.revision}. Draft lokal sebelumnya tetap tersimpan pada perangkat.`);
+  }, [setNodes, setEdges]);
+
+  const handleCloudMapSaved = useCallback((revision: number) => {
+    setActiveCloudMap((current) => current ? { ...current, revision } : current);
+  }, []);
+
+  const useLocalDraft = useCallback(() => {
+    try {
+      const raw = window.localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const restored = parseStoredMapDocument(JSON.parse(raw) as unknown);
+        setNodes(restored.nodes);
+        setEdges(restored.edges);
+        setTitle(restored.title);
+        setHistory(createHistory({ nodes: restored.nodes, edges: restored.edges, title: restored.title }));
+        setSelectedId("root");
+      } else {
+        setNodes(initialNodes);
+        setEdges(initialEdges);
+        setTitle("Ruang ide saya");
+        setHistory(createHistory({ nodes: initialNodes, edges: initialEdges, title: "Ruang ide saya" }));
+        setSelectedId("root");
+      }
+      setActiveCloudMap(null);
+      setNotice("Kembali ke draft lokal perangkat ini. Data cloud tidak diubah.");
+    } catch {
+      setNotice("Draft lokal tidak dapat dipulihkan. File asli tetap dipertahankan; gunakan impor atau recovery.");
+    }
+  }, [setNodes, setEdges]);
 
   const selectedNode = useMemo(
     () => nodes.find((node) => node.id === selectedId) ?? null,
@@ -456,29 +512,34 @@ export default function HomePage() {
           <div className="brand-mark"><GitBranch size={21} strokeWidth={2.4} /></div>
           {outlineOpen && <div><div className="brand-name">mindmap<span>pro</span></div><div className="brand-caption">VISUAL KNOWLEDGE STUDIO</div></div>}
         </div>
-        <button className="workspace-switch" onClick={() => setTitle("Ruang ide saya")} title="Pilih workspace">
-          <div className="workspace-avatar">M</div>
-          {outlineOpen && <><div className="workspace-copy"><strong>Workspace pribadi</strong><span>Free workspace</span></div><ChevronDown size={15} /></>}
-        </button>
+        <WorkspacePicker
+          title={title}
+          graph={canonicalGraph}
+          activeMap={activeCloudMap}
+          onOpenMap={applyCloudDocument}
+          onMapCreated={applyCloudDocument}
+          onMapSaved={handleCloudMapSaved}
+          onUseLocalDraft={useLocalDraft}
+        />
         <div className="rail-section-label">{outlineOpen ? "WORKSPACE" : "WS"}</div>
         <nav className="rail-nav">
-          <button className="rail-link active"><FolderOpen size={17} /><span>Semua mind map</span><span className="nav-count">4</span></button>
-          <button className="rail-link"><LayoutTemplate size={17} /><span>Template</span></button>
-          <button className="rail-link"><Sparkles size={17} /><span>AI Knowledge Studio</span><span className="new-pill">NEW</span></button>
+          <button className="rail-link active" onClick={() => document.getElementById("workspace-picker-trigger")?.click()}><FolderOpen size={17} /><span>Semua mind map</span></button>
+          <button className="rail-link" disabled title="Template belum tersedia"><LayoutTemplate size={17} /><span>Template</span><span className="new-pill">SEGERA</span></button>
+          <button className="rail-link" disabled title="AI Knowledge Studio belum tersedia"><Sparkles size={17} /><span>AI Knowledge Studio</span><span className="new-pill">SEGERA</span></button>
         </nav>
         <div className="rail-section-label rail-section-spaced">DRAFT PERANGKAT INI</div>
         <div className="recent-map selected" aria-current="page"><span className="recent-dot purple" /><span>{title}</span><span className="local-only-label">LOKAL</span></div>
         <div className="rail-spacer" />
         <div className="rail-bottom">
-          <button className="rail-link"><CircleHelp size={17} /><span>Bantuan & panduan</span></button>
-          <button className="rail-link"><Settings2 size={17} /><span>Pengaturan</span></button>
+          <button className="rail-link" onClick={() => setNotice("Panduan penggunaan akan tersedia di menu bantuan. Untuk saat ini, gunakan Dashboard untuk mengelola workspace.")}><CircleHelp size={17} /><span>Bantuan & panduan</span></button>
+          <button className="rail-link" disabled title="Pengaturan belum tersedia"><Settings2 size={17} /><span>Pengaturan</span><span className="new-pill">SEGERA</span></button>
           <div className="profile-card local-mode-card"><div className="profile-avatar"><FolderOpen size={15} /></div><div className="profile-copy"><strong>Editor lokal</strong><span>Autosave di perangkat ini</span></div></div>
         </div>
       </aside>
 
       <section className="main-column">
         <header className="topbar">
-          <div className="breadcrumb"><span>Workspace</span><ArrowRight size={13} /><strong>{title}</strong><button className="icon-button tiny"><ChevronDown size={14} /></button></div>
+          <div className="breadcrumb"><span>Workspace</span><ArrowRight size={13} /><strong>{title}</strong><button className="icon-button tiny" aria-label="Pilih workspace" onClick={() => document.getElementById("workspace-picker-trigger")?.click()}><ChevronDown size={14} /></button></div>
           <div className="topbar-actions">
             <div className={saveState === "saved" ? "save-indicator is-saved" : "save-indicator"}><span className="save-dot" />{saveState === "saved" ? "Tersimpan lokal" : saveState === "error" ? "Gagal menyimpan" : "Menyimpan…"}</div>
             <button className="icon-button" aria-label="Undo" onClick={undo} disabled={!history.past.length}><Undo2 size={17} /></button>
@@ -492,7 +553,7 @@ export default function HomePage() {
         </header>
 
         <div className="map-toolbar">
-          <div className="map-title-group"><input className="map-title-input" value={title} onFocus={remember} onChange={(event) => setTitle(event.target.value)} aria-label="Nama mind map" /><div className="map-meta"><span className="privacy-dot" /> Pribadi <span className="meta-separator">·</span> Diperbarui otomatis</div></div>
+          <div className="map-title-group"><input className="map-title-input" value={title} onFocus={remember} onChange={(event) => setTitle(event.target.value)} aria-label="Nama mind map" /><div className="map-meta"><span className="privacy-dot" /> {activeCloudMap ? `Cloud revisi ${activeCloudMap.revision}` : "Draft lokal"} <span className="meta-separator">·</span> {activeCloudMap ? "Simpan cloud manual" : "Autosave perangkat"}</div></div>
           <div className="map-tools">
             <button className="tool-button" onClick={() => addTopic(false)}><Plus size={16} /><span>Topik</span></button>
             <button className="tool-button" onClick={() => addTopic(true)}><GitBranch size={16} /><span>Cabang</span></button>
