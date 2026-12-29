@@ -5,7 +5,7 @@ import { isIP } from "node:net";
 
 const TIMESTAMP_HEADER = "x-mindmap-proxy-timestamp";
 const SIGNATURE_HEADER = "x-mindmap-proxy-signature";
-const CLIENT_IP_HEADER = "cf-connecting-ip";
+const CLIENT_IP_HEADER = "x-mindmap-client-ip";
 const MAX_CLOCK_SKEW_SECONDS = 60;
 
 function readProxySecret(): string {
