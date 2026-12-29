@@ -47,6 +47,7 @@ export function AIStudioPanel() {
   const [workspaceId, setWorkspaceId] = useState("");
   const [providerEnabled, setProviderEnabled] = useState(false);
   const [providerChecked, setProviderChecked] = useState(false);
+  const [aiMaxSourceCharacters, setAiMaxSourceCharacters] = useState(50000);
   const [isGenerating, setIsGenerating] = useState(false);
 
   useEffect(() => {
@@ -58,12 +59,15 @@ export function AIStudioPanel() {
           fetch("/api/ai/knowledge-draft", { cache: "no-store" }),
         ]);
         const workspacePayload = await workspaceResponse.json() as { data?: WorkspaceOption[] };
-        const statusPayload = await statusResponse.json() as { data?: { enabled?: boolean } };
+        const statusPayload = await statusResponse.json() as { data?: { enabled?: boolean; limits?: { maxSourceCharacters?: number } } };
         if (!active) return;
         const available = Array.isArray(workspacePayload.data) ? workspacePayload.data : [];
         setWorkspaces(available);
         setWorkspaceId(available[0]?.id ?? "");
         setProviderEnabled(statusPayload.data?.enabled === true);
+        if (typeof statusPayload.data?.limits?.maxSourceCharacters === "number") {
+          setAiMaxSourceCharacters(statusPayload.data.limits.maxSourceCharacters);
+        }
       } catch {
         if (active) setError("Status AI atau daftar workspace tidak dapat dimuat. Periksa sesi dan koneksi aplikasi.");
       } finally {
@@ -181,11 +185,11 @@ export function AIStudioPanel() {
           </select>
         </div>
         <div className={styles.generationAction}>
-          <button className={styles.generateButton} type="button" onClick={generateWithAI} disabled={!providerEnabled || !workspaceId || !sourceText.trim() || isGenerating}>
+          <button className={styles.generateButton} type="button" onClick={generateWithAI} disabled={!providerEnabled || !workspaceId || !sourceText.trim() || sourceText.length > aiMaxSourceCharacters || isGenerating}>
             {isGenerating ? <LoaderCircle size={16} className={styles.spinner} aria-hidden="true" /> : <WandSparkles size={16} aria-hidden="true" />}
             {isGenerating ? "Menyusun draft..." : "Generate dengan AI"}
           </button>
-          <span>{providerEnabled ? "Maksimal 3 generasi per hari per pengguna." : "Generasi dinonaktifkan sampai administrator mengaktifkan provider."}</span>
+          <span>{providerEnabled ? `Maksimal 2 generasi per hari; teks sumber maksimal ${aiMaxSourceCharacters.toLocaleString("id-ID")} karakter per permintaan.` : "Generasi dinonaktifkan sampai administrator mengaktifkan provider."}</span>
         </div>
       </section>
 
@@ -219,7 +223,7 @@ export function AIStudioPanel() {
             aria-label="Teks sumber"
           />
           <div className={styles.panelFooter}>
-            <span>{sourceStats.words.toLocaleString("id-ID")} kata · teks hanya dikirim ke provider setelah tombol Generate ditekan.</span>
+            <span>{sourceStats.words.toLocaleString("id-ID")} kata · generasi AI mengirim teks ke provider setelah tombol Generate ditekan; batas AI 50.000 karakter.</span>
           </div>
         </div>
 
