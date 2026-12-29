@@ -28,7 +28,16 @@ The provider adapter must be configured on the server. A missing or invalid conf
 
 ## Signup lifecycle
 
-1. Validate request size, email syntax, password policy, CSRF/origin expectations, and redirect allow-list.
+1. Enforce a small JSON body limit, validate email/password syntax, enforce the current UI's minimum password length, and validate same-origin mutation requests. Do not accept application context, role, workspace, tenant, or redirect fields from the browser. The pure input contract is implemented in `lib/server/signup-input.ts` and covered by `tests/signup-input.test.ts`; it accepts only `email` and `password`, trims email whitespace without mutating passwords, and returns one generic validation code.
+2. Apply per-IP and per-email throttling, plus a global abuse budget. Do not trust arbitrary `x-forwarded-for` values; only use client IP metadata supplied by a configured trusted proxy.
+3. Create the Auth user with email confirmation pending and trusted app metadata set server-side.
+4. Generate the confirmation link using the supported Supabase Admin API.
+5. Deliver the link through the adapter.
+6. If delivery fails after user creation, return a generic response and record a recoverable pending-delivery state. Do not create a second user on retry. Provide a separately throttled resend operation.
+7. Confirmation callback verifies the token hash with the fixed email token type and creates the cookie-aware session.
+8. Redirect only to a safe same-origin route. Remove token material from the final URL.
+
+
 2. Apply per-IP and per-email throttling, plus a global abuse budget. Avoid revealing whether an email address already exists.
 3. Create the Auth user with email confirmation pending and trusted app metadata set server-side.
 4. Generate the confirmation link using the supported Supabase Admin API.
