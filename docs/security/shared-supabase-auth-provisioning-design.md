@@ -119,3 +119,61 @@ The branch now contains `scripts/test-auth-provisioning-experiment.mjs`, execute
 - Cleanup of every created test identity in the disposable local Auth instance.
 
 This experiment is intentionally non-production and does not send real email. It establishes API behavior and metadata persistence, not end-to-end mailbox delivery, browser callback correctness, or the trigger's production provisioning semantics. Those remain separate release gates. Results must be reviewed from the exact-head CI run before drawing a design conclusion.
+
+
+## Exact-head CI experiment results — 2026-12-29
+
+Workflow run: https://github.com/galleryabah-source/mindmap-pro/actions/runs/52485328503  
+Commit: `fd038e5191d5487fdb1cf3f6ebd8a1cd55c127a5`
+
+Observed local Auth experiment output (sanitized):
+
+```text
+PUBLIC_SIGNUP: {
+  "userCreated": true,
+  "sessionIssuedBeforeConfirmation": false,
+  "emailConfirmed": false,
+  "userMetadataContainsAppContext": true
+}
+ADMIN_CREATE_USER: {
+  "userCreated": true,
+  "emailConfirmed": false,
+  "trustedAppMetadataPersisted": true
+}
+GENERATE_LINK_FOR_ADMIN_CREATED_USER: {
+  "succeeded": true,
+  "hasActionLink": true,
+  "hasHashedToken": true
+}
+```
+
+Interpretation:
+
+- Public signup accepts the browser-supplied `user_metadata.app_context` while email confirmation is still required. This confirms the marker is client-controlled; confirmation gating does not make it trustworthy.
+- Admin `createUser()` persists server-supplied `app_metadata` while leaving the email unconfirmed.
+- The local Auth instance returns an action link and hashed token for `generateLink({ type: 'signup' })` on the Admin-created identity. This is useful evidence for a candidate flow, but is not proof of actual email delivery, browser callback correctness, PKCE equivalence, replay handling, or production-provider behavior.
+
+The current migration's trigger branches on the same client-writable `raw_user_meta_data.app_context` field. Consequently, a public client can currently select the branch that suppresses Gallery Abah POS profile creation. This is a confirmed cross-application provisioning/data-integrity defect and remains OPEN.
+
+The workflow completed successfully:
+- Web lint, typecheck, unit tests, and production build: PASS.
+- Dependency security audit: PASS.
+- Disposable Auth provisioning experiment: PASS (observational only).
+- pgTAP: 11 files, 197 tests, PASS.
+- Authenticated graph API / tenant isolation integration: PASS.
+- Independent two-session graph-save concurrency: PASS.
+
+A green workflow means the current behavior matches the current tests; it does not mean the Auth routing design is secure. In particular, pgTAP test 011 currently asserts that the user metadata marker suppresses POS profile creation. That expectation must be replaced in the remediation branch with a regression proving client-writable metadata cannot suppress legacy provisioning.
+
+## Remediation decision
+
+Do not merge the current trigger behavior as an accepted security boundary. Keep PR #80 in draft and keep release HOLD.
+
+Next implementation should be isolated on a new feature branch after this design review:
+1. Establish a trusted app identity before the Auth user insert, preferably through a server-only provisioning flow using `app_metadata` or another server-controlled database-side signal.
+2. Verify whether the observed Admin-create + generateLink behavior can be safely completed through the supported token-hash callback flow with confirmations enabled. Do not claim PKCE preservation unless a real browser callback test proves it.
+3. Change the shared Auth trigger so `raw_user_meta_data` cannot suppress Gallery Abah POS profile creation.
+4. Add regression tests for forged app markers, normal Gallery Abah signup, MindMap trusted provisioning, resend/expiry/replay, and duplicate signup.
+5. Re-run exact-head CI and review the full Auth lifecycle before requesting approval for any hosted migration.
+
+No production project or hosted Auth configuration was changed by this experiment.
