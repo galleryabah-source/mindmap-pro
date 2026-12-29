@@ -59,6 +59,14 @@ This is not an enabled HTTP endpoint. The dependency contract deliberately requi
 
 No in-memory limiter, fake production transport, or implicit provider default is supplied. The public browser signup remains unchanged until all adapters and the HTTP route are wired and end-to-end verified.
 
+## Critical Supabase Auth API compatibility finding
+
+Do not wire the current orchestration interfaces directly to `auth.admin.createUser()` followed by `auth.admin.generateLink({ type: "signup" })`. The current Supabase JavaScript reference documents that `generateLink()` itself creates the user for `signup`, `invite`, and `magiclink`; the `data` option maps to client-editable `raw_user_meta_data`, not trusted `app_metadata`. Calling both operations as separate user-creation steps is therefore not a supported signup sequence and cannot satisfy the trusted metadata requirement by itself. See [generateLink reference](https://supabase.com/docs/reference/javascript/auth-admin-generatelink) and [Supabase JS type contract](https://github.com/supabase/supabase-js/blob/master/packages/core/auth-js/src/lib/types.ts).
+
+The current implementation remains dependency-injected groundwork only. Before enabling the endpoint, the signup path must be redesigned and proven against the pinned Supabase Auth stack. A candidate design is a server-created, short-lived, one-time signup-intent record in the non-exposed `mindmap_private` schema. The server supplies an unpredictable intent marker through the Admin `generateLink({ type: "signup", options: { data } })` call; a narrowly scoped `BEFORE INSERT` trigger validates and consumes that marker, and assigns trusted `raw_app_meta_data.app_context = "mindmap-pro"` before the existing shared Auth profile trigger runs. The marker must be bound to a normalized email digest, expire quickly, be single-use, and be impossible to create or consume through `anon` or `authenticated` privileges. The existing `AFTER INSERT` trigger must continue to treat all unmarked or invalid signups as legacy Gallery Abah users.
+
+This candidate must not be implemented on the shared production project. First prove it in the isolated local Supabase stack, including duplicate/concurrent attempts, expired and replayed markers, rollback behavior, and verification that the Auth-generated confirmation link confirms the intended account. If the trigger-based intent bridge cannot be proven safely, stop and select a supported Auth lifecycle rather than weakening the trust boundary.
+
 ## Duplicate, resend, and recovery behavior
 
 - Duplicate signup attempts must not disclose account existence.
