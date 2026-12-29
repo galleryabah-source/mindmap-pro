@@ -44,6 +44,7 @@ import {
 import { initialEdges, initialNodes } from "@/lib/demo-map";
 import { WorkspacePicker } from "@/app/components/editor/workspace-picker";
 import type { CloudMapDocument } from "@/lib/client/graph-persistence";
+import { preserveRecoveryCopy, writeVerifiedDraft } from "@/lib/client/local-draft-storage";
 import { parseStoredMapDocument, serializeMapDocument } from "@/lib/domain/document-lifecycle";
 import { addChildTopic, addCrossLink, deleteCrossLinks, deleteTopicSubtree, moveTopic, reparentTopic, updateTopicContent } from "@/lib/domain/graph-commands";
 import { fromCanonicalGraph, toCanonicalGraph } from "@/lib/domain/graph-adapter";
@@ -98,13 +99,7 @@ export default function HomePage() {
         let recovered = false;
         if (raw) {
           try {
-            const existingRecovery = window.localStorage.getItem(RECOVERY_STORAGE_KEY);
-            if (existingRecovery === null) {
-              window.localStorage.setItem(RECOVERY_STORAGE_KEY, raw);
-              recovered = window.localStorage.getItem(RECOVERY_STORAGE_KEY) === raw;
-            } else {
-              recovered = existingRecovery === raw;
-            }
+            recovered = preserveRecoveryCopy(window.localStorage, RECOVERY_STORAGE_KEY, raw);
             if (recovered) setRecoveryBackupSafe(true);
           } catch {
             // Preserve the original key; do not overwrite when recovery storage is unavailable.
@@ -123,19 +118,30 @@ export default function HomePage() {
 
   useEffect(() => {
     if (!ready || !restoreSafe) return;
-    const handle = window.setTimeout(() => {
+
+    const persistDraft = () => {
       try {
         const payload = serializeMapDocument(title, nodes, edges);
         const targetKey = activeCloudMapId ? `${CLOUD_DRAFT_PREFIX}:${activeCloudMapId}` : STORAGE_KEY;
-        window.localStorage.setItem(targetKey, payload);
+        writeVerifiedDraft(window.localStorage, targetKey, payload);
         window.localStorage.removeItem(LEGACY_STORAGE_KEY);
         setSaveState("saved");
       } catch {
         setSaveState("error");
-        setNotice("Autosave gagal. Periksa ruang penyimpanan browser dan ekspor dokumen sebagai cadangan.");
+        setNotice("Autosave gagal diverifikasi. Draft sebelumnya dipertahankan; ekspor dokumen sebagai cadangan.");
       }
-    }, 350);
-    return () => window.clearTimeout(handle);
+    };
+
+    const handle = window.setTimeout(persistDraft, 350);
+    const flushOnPageHide = () => {
+      window.clearTimeout(handle);
+      persistDraft();
+    };
+    window.addEventListener("pagehide", flushOnPageHide);
+    return () => {
+      window.clearTimeout(handle);
+      window.removeEventListener("pagehide", flushOnPageHide);
+    };
   }, [nodes, edges, title, ready, restoreSafe, activeCloudMapId]);
 
   const copyPageLink = useCallback(async () => {
@@ -503,6 +509,27 @@ export default function HomePage() {
     }
   }, [title, nodes, edges]);
 
+  const exportRecoveryBackup = useCallback(() => {
+    try {
+      const raw = window.localStorage.getItem(RECOVERY_STORAGE_KEY);
+      if (raw === null) {
+        setNotice("Salinan recovery tidak tersedia pada perangkat ini.");
+        return;
+      }
+      const blob = new Blob([raw], { type: "text/plain;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = "mindmap-pro-recovery-backup.txt";
+      anchor.click();
+      anchor.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setNotice("Salinan recovery mentah berhasil diekspor. File asli di browser tidak diubah.");
+    } catch {
+      setNotice("Salinan recovery tidak dapat diekspor dari browser ini.");
+    }
+  }, []);
+
   const visibleNodes = useMemo(() => nodes.filter((node) => String(node.data.label ?? "").toLowerCase().includes(searchTerm.toLowerCase())), [nodes, searchTerm]);
 
   return (
@@ -547,6 +574,7 @@ export default function HomePage() {
             <div className="topbar-divider" />
             <button className="secondary-button hide-small" onClick={() => importInputRef.current?.click()}><FolderOpen size={15} /> Impor</button>
             <button className="secondary-button hide-small" onClick={exportJson}><ArrowDownToLine size={16} /> Ekspor</button>
+            {recoveryBackupSafe && <button className="secondary-button hide-small" onClick={exportRecoveryBackup}><ArrowDownToLine size={16} /> Unduh recovery</button>}
             <input ref={importInputRef} type="file" accept="application/json,.json" hidden onChange={(event) => void importJson(event.currentTarget.files?.[0])} />
             <button className="primary-button" onClick={copyPageLink}><Share2 size={15} /> Salin tautan halaman</button>
           </div>
