@@ -19,6 +19,14 @@ export async function updateSession(request: NextRequest) {
     return new NextResponse("Supabase URL must use HTTPS", { status: 500 });
   }
 
+  const hasSupabaseAuthCookie = request.cookies
+    .getAll()
+    .some(({ name }) => name.startsWith("sb-") && name.includes("-auth-token"));
+
+  // Anonymous requests do not need an Auth network round-trip. Route handlers
+  // enforce authentication with auth.getUser(); only refresh an existing session.
+  if (!hasSupabaseAuthCookie) return NextResponse.next({ request });
+
   let response = NextResponse.next({ request });
   const supabase = createServerClient(parsedUrl.origin, publishableKey, {
     cookies: {
