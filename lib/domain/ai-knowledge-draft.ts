@@ -38,7 +38,7 @@ export type KnowledgeDraft = {
   warnings: string[];
   provenance: {
     sourceId: string;
-    extractionMethod: "text" | "ocr" | "manual";
+    extractionMethod: "text" | "pdf-text" | "ocr" | "manual";
     provider?: string;
     model?: string;
     modelVersion?: string;
