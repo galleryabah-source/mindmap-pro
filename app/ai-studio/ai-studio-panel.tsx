@@ -40,7 +40,8 @@ type WorkspaceOption = { id: string; name: string };
 type GenerationResponse = { data?: { draft?: unknown; usage?: { model?: string; promptTokens?: number | null; completionTokens?: number | null } }; error?: { message?: string } };
 type SourceDocumentResponse = { data?: { text?: string; metadata?: { fileName: string; mediaType: string; byteSize: number; characterCount: number; sha256: string; extractionMethod: "text" } }; error?: { message?: string } };
 
-export function AIStudioPanel() {\n  const router = useRouter();
+export function AIStudioPanel() {
+  const router = useRouter();
   const [sourceText, setSourceText] = useState("");
   const [draftJson, setDraftJson] = useState("");
   const [preview, setPreview] = useState<ValidatedPreview | null>(null);
