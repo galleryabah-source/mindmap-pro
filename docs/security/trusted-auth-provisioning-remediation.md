@@ -64,3 +64,13 @@ The official Admin API reference describes `generateLink({ type: 'signup' })` as
 - https://supabase.com/docs/guides/auth/auth-email-templates
 - https://supabase.com/docs/guides/getting-started/tutorials/with-nextjs
 - https://supabase.com/docs/reference/javascript/auth-admin-generatelink
+
+## Callback regression coverage
+
+Added `tests/auth-callback.test.ts` to cover:
+- Successful email token-hash verification and removal of the one-time token from the redirect URL.
+- Rejection of unsupported token types without invoking Supabase verification.
+- Preservation of the existing PKCE code exchange.
+- Failed/expired token handling with a same-origin login redirect.
+
+These tests are part of the repository's existing Vitest glob (`tests/**/*.test.ts`). Exact-head CI is required to establish that they pass; the commit containing them has not yet completed CI.
