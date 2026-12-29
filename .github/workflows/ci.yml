@@ -55,6 +55,8 @@ jobs:
             echo "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=$ANON_KEY"
             echo "SUPABASE_SERVICE_ROLE_KEY=$SERVICE_ROLE_KEY"
           } >> "$GITHUB_ENV"
+      - name: Verify trusted Supabase Admin signup and confirmation lifecycle
+        run: node scripts/test-trusted-signup-admin-lifecycle.mjs
       - name: Run pgTAP schema and security tests
         run: supabase test db
       - name: Build Next.js for authenticated API integration
