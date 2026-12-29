@@ -45,3 +45,7 @@ Do not auto-confirm users to bypass email verification. Do not assume that succe
 - Explicit approval is obtained before any hosted migration or environment change.
 
 No hosted Supabase project, production database, Auth setting, or Vercel environment was changed by this branch.
+
+## Implementation note
+
+The Auth table column is named `raw_app_meta_data` in `auth.users`. The trigger must read `NEW.raw_app_meta_data`; `NEW.app_metadata` is not a column on the Auth user row. The migration has been corrected accordingly. This is covered by the latest exact-head CI run and must pass before this branch is considered viable.
