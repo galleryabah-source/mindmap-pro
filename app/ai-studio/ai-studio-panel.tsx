@@ -153,7 +153,9 @@ export function AIStudioPanel() {
       setSourcePageSpans(payload.data.pageSpans ?? null);
       setSourceProvenanceToken(payload.data.provenanceToken ?? null);
       setDraftJson("");
-      setNotice(`Dokumen ${payload.data.metadata.fileName} berhasil diekstrak sebagai teks UTF-8. Konten tidak disimpan ke server.`);
+      setNotice(payload.data.metadata.extractionMethod === "pdf-text"
+        ? `PDF ${payload.data.metadata.fileName} berhasil diekstrak per halaman (${payload.data.metadata.pageCount ?? 0} halaman). Nomor halaman ditandatangani server untuk menjaga integritas kutipan. Konten tidak disimpan ke server.`
+        : `Dokumen ${payload.data.metadata.fileName} berhasil diekstrak sebagai teks UTF-8. Konten tidak disimpan ke server.`);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Dokumen tidak dapat diekstrak.");
     } finally {
@@ -245,7 +247,16 @@ export function AIStudioPanel() {
       <section className={styles.aiControls} aria-label="Konfigurasi generasi AI">
         <div className={styles.workspacePicker}>
           <label htmlFor="ai-workspace">Workspace tujuan</label>
-          <select id="ai-workspace" value={workspaceId} onChange={(event) => setWorkspaceId(event.target.value)} disabled={!workspaces.length || isGenerating}>
+          <select id="ai-workspace" value={workspaceId} onChange={(event) => {
+            const nextWorkspaceId = event.target.value;
+            setWorkspaceId(nextWorkspaceId);
+            if (sourceExtractionMethod === "pdf-text") {
+              setSourceExtractionMethod("manual");
+              setSourceDocument(null);
+              setSourcePageSpans(null);
+              setSourceProvenanceToken(null);
+            }
+          }} disabled={!workspaces.length || isGenerating}>
             {workspaces.length ? workspaces.map((workspace) => (
               <option key={workspace.id} value={workspace.id}>{workspace.name}</option>
             )) : <option value="">Tidak ada workspace tersedia</option>}
@@ -296,7 +307,7 @@ export function AIStudioPanel() {
           {sourceDocument ? (
             <div className={styles.documentMetadata}>
               <FileText size={14} aria-hidden="true" />
-              <span>{sourceDocument.fileName} · {sourceDocument.byteSize.toLocaleString("id-ID")} byte · SHA-256 {sourceDocument.sha256.slice(0, 16)}…</span>
+              <span>{sourceDocument.fileName} · {sourceDocument.byteSize.toLocaleString("id-ID")} byte{sourceDocument.pageCount ? ` · ${sourceDocument.pageCount} halaman` : ""} · SHA-256 {sourceDocument.sha256.slice(0, 16)}…</span>
             </div>
           ) : null}
           <textarea
