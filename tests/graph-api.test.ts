@@ -113,6 +113,28 @@ describe("canonical graph API contract", () => {
       method: "POST",
       headers: { origin: "https://attacker.example" },
     }))).toBe(false);
+    expect(isSameOriginRequest(new Request("http://127.0.0.1:48211/api/maps", {
+      method: "POST",
+      headers: { origin: "http://localhost:48211", host: "localhost:48211" },
+    }))).toBe(true);
+    expect(isSameOriginRequest(new Request("https://internal.example/api/maps", {
+      method: "POST",
+      headers: {
+        origin: "https://mindmap.example",
+        host: "internal.example",
+        "x-forwarded-host": "mindmap.example",
+        "x-forwarded-proto": "https",
+      },
+    }))).toBe(true);
+    expect(isSameOriginRequest(new Request("https://internal.example/api/maps", {
+      method: "POST",
+      headers: {
+        origin: "https://attacker.example",
+        host: "internal.example",
+        "x-forwarded-host": "mindmap.example",
+        "x-forwarded-proto": "https",
+      },
+    }))).toBe(false);
     expect(isSameOriginRequest(new Request("https://app.example/api/maps", { method: "POST" }))).toBe(false);
   });
 });
