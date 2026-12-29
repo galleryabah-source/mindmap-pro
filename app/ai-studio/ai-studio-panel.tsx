@@ -120,7 +120,12 @@ export function AIStudioPanel() {
     try {
       const form = new FormData();
       form.set("file", file);
-      const response = await fetch("/api/ai/source-document", { method: "POST", body: form });
+      form.set("workspaceId", workspaceId);
+      const response = await fetch("/api/ai/source-document", {
+        method: "POST",
+        headers: { "Idempotency-Key": crypto.randomUUID() },
+        body: form,
+      });
       const payload = await response.json() as SourceDocumentResponse;
       if (!response.ok || typeof payload.data?.text !== "string" || !payload.data.metadata) {
         throw new Error(payload.error?.message ?? "Dokumen tidak dapat diekstrak.");
@@ -247,7 +252,7 @@ export function AIStudioPanel() {
               <input
                 type="file"
                 accept=".txt,.md,.markdown,.csv,.tsv,text/plain,text/markdown,text/csv,text/tab-separated-values"
-                disabled={isExtracting || isGenerating}
+                disabled={!workspaceId || isExtracting || isGenerating}
                 onChange={(event) => {
                   const file = event.target.files?.[0];
                   if (file) void importSourceDocument(file);
@@ -255,7 +260,7 @@ export function AIStudioPanel() {
                 }}
               />
             </label>
-            <span>TXT · MD · CSV · TSV · UTF-8 · maks. 1 MB</span>
+            <span>TXT · MD · CSV · TSV · UTF-8 · maks. 1 MB/file · 10 file atau 10 MB/hari per pengguna</span>
           </div>
           {sourceDocument ? (
             <div className={styles.documentMetadata}>
