@@ -133,6 +133,18 @@ export default function HomePage() {
     return () => window.clearTimeout(handle);
   }, [nodes, edges, title, ready, restoreSafe]);
 
+  const copyPageLink = useCallback(async () => {
+    try {
+      if (!navigator.clipboard?.writeText) {
+        throw new Error("Clipboard tidak tersedia pada browser ini.");
+      }
+      await navigator.clipboard.writeText(window.location.href);
+      setNotice("Tautan halaman berhasil disalin. Tautan ini tidak membagikan data mind map.");
+    } catch {
+      setNotice("Tautan tidak dapat disalin. Salin alamat halaman melalui address bar browser.");
+    }
+  }, []);
+
   const selectedNode = useMemo(
     () => nodes.find((node) => node.id === selectedId) ?? null,
     [nodes, selectedId],
@@ -454,15 +466,13 @@ export default function HomePage() {
           <button className="rail-link"><LayoutTemplate size={17} /><span>Template</span></button>
           <button className="rail-link"><Sparkles size={17} /><span>AI Knowledge Studio</span><span className="new-pill">NEW</span></button>
         </nav>
-        <div className="rail-section-label rail-section-spaced">{outlineOpen ? "TERAKHIR DIBUKA" : "RECENT"}</div>
-        <button className="recent-map selected"><span className="recent-dot purple" /><span>Ruang ide saya</span><MoreHorizontal size={15} /></button>
-        <button className="recent-map"><span className="recent-dot blue" /><span>Rencana belajar</span></button>
-        <button className="recent-map"><span className="recent-dot orange" /><span>Strategi produk</span></button>
+        <div className="rail-section-label rail-section-spaced">DRAFT PERANGKAT INI</div>
+        <div className="recent-map selected" aria-current="page"><span className="recent-dot purple" /><span>{title}</span><span className="local-only-label">LOKAL</span></div>
         <div className="rail-spacer" />
         <div className="rail-bottom">
           <button className="rail-link"><CircleHelp size={17} /><span>Bantuan & panduan</span></button>
           <button className="rail-link"><Settings2 size={17} /><span>Pengaturan</span></button>
-          <div className="profile-card"><div className="profile-avatar">U</div><div className="profile-copy"><strong>Pengguna</strong><span>Workspace owner</span></div><MoreHorizontal size={16} /></div>
+          <div className="profile-card local-mode-card"><div className="profile-avatar"><FolderOpen size={15} /></div><div className="profile-copy"><strong>Editor lokal</strong><span>Autosave di perangkat ini</span></div></div>
         </div>
       </aside>
 
@@ -477,7 +487,7 @@ export default function HomePage() {
             <button className="secondary-button hide-small" onClick={() => importInputRef.current?.click()}><FolderOpen size={15} /> Impor</button>
             <button className="secondary-button hide-small" onClick={exportJson}><ArrowDownToLine size={16} /> Ekspor</button>
             <input ref={importInputRef} type="file" accept="application/json,.json" hidden onChange={(event) => void importJson(event.currentTarget.files?.[0])} />
-            <button className="primary-button" onClick={() => { navigator.clipboard?.writeText(window.location.href).catch(() => undefined); }}><Share2 size={15} /> Bagikan</button>
+            <button className="primary-button" onClick={copyPageLink}><Share2 size={15} /> Salin tautan halaman</button>
           </div>
         </header>
 
