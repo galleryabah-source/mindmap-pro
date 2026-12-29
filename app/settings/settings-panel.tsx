@@ -16,14 +16,17 @@ export function SettingsPanel() {
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    try {
-      setTheme(readEditorPreferences(window.localStorage).theme);
-      setStatus("Preferensi disimpan pada browser ini.");
-    } catch {
-      setStatus("Penyimpanan browser tidak tersedia. Pilihan hanya berlaku selama sesi.");
-    } finally {
-      setReady(true);
-    }
+    const handle = window.setTimeout(() => {
+      try {
+        setTheme(readEditorPreferences(window.localStorage).theme);
+        setStatus("Preferensi disimpan pada browser ini.");
+      } catch {
+        setStatus("Penyimpanan browser tidak tersedia. Pilihan hanya berlaku selama sesi.");
+      } finally {
+        setReady(true);
+      }
+    }, 0);
+    return () => window.clearTimeout(handle);
   }, []);
 
   function chooseTheme(nextTheme: EditorTheme) {
