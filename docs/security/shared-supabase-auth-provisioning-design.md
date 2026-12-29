@@ -1,0 +1,83 @@
+# Shared Supabase Auth Provisioning — Trust-Boundary Design
+
+Status: investigation / design only  
+Base commit: `8f341c4341d2fa3347bfbfeb5fce95449a355473`  
+Production impact: none. No shared-project migration, Auth setting, or Vercel environment change is authorized by this document.
+
+## Finding
+
+The current shared-project trigger routes account provisioning using:
+
+```sql
+new.raw_user_meta_data ->> 'app_context'
+```
+
+The MindMap Pro browser signup supplies that value through `supabase.auth.signUp({ options: { data } })`. Supabase documents user metadata as user-editable. Therefore, it is not an authoritative application-routing signal. A client can influence whether the existing Gallery Abah POS profile trigger runs.
+
+This is currently classified as a cross-application onboarding / data-integrity defect. It is not evidence that MindMap tenant RLS can be bypassed.
+
+## Verified Supabase API facts
+
+1. `auth.admin.createUser()` is server-only and supports `app_metadata`, which maps to `auth.users.app_metadata`. The Auth JS type documents that only a service-role client can modify it.
+2. `createUser()` does not send a confirmation email. By default, email remains unconfirmed unless `email_confirm: true` is supplied.
+3. `auth.admin.generateLink()` can generate signup, invite, magic-link, and recovery links for a custom email provider. Its documented `data` parameter maps to user metadata; the docs do not establish that it can attach trusted `app_metadata`.
+4. `inviteUserByEmail()` is an admin invite flow, but the documented metadata option is user metadata. It must not be assumed to solve the trusted app-metadata requirement.
+5. PKCE email signup is supported by the normal client `signUp()` flow; the documentation notes PKCE cannot be used when autoconfirm is enabled.
+
+## Design constraints
+
+- Never place the Supabase secret/service-role key in browser code, public environment variables, or client bundles.
+- Do not trust `raw_user_meta_data`, request headers, query parameters, or browser-supplied app identifiers for cross-application provisioning.
+- Do not auto-confirm email merely to simplify onboarding.
+- Preserve Gallery Abah's existing POS provisioning semantics for legacy signups.
+- Preserve shared Supabase Auth identity and MindMap's isolated `mindmap` schema.
+- Do not expose `mindmap_private` through the Data API.
+- Keep the existing PKCE/email-confirmation behavior unless an alternative is proven equivalent in disposable local Supabase tests.
+- No production migrations or shared-project setting changes during this investigation.
+
+## Candidate design — not yet approved for implementation
+
+A trusted server-side signup/provisioning endpoint is the likely boundary, with a server-only Supabase Admin client and a server-controlled application identity. However, a naive sequence of Admin `createUser(app_metadata)` followed by `generateLink(signup)` is not accepted: the documented APIs do not yet prove that this sequence preserves an unconfirmed email signup and its PKCE/callback semantics for an already-created user.
+
+Before implementation, run a disposable local Supabase experiment against the exact pinned SDK version (`@supabase/supabase-js 2.57.4`) and Auth version used by the CI stack. Verify:
+- Whether Admin `createUser()` inserts `app_metadata` before the database trigger fires.
+- Whether an unconfirmed user created this way can receive a supported confirmation link without creating a duplicate user or auto-confirming the email.
+- Whether the resulting callback can establish a browser session securely, and whether PKCE is preserved or intentionally replaced with a documented token-hash verification flow.
+- Whether resend confirmation, duplicate email, rate limiting, expired links, and interrupted signup recover safely.
+- Whether user-controlled metadata cannot suppress or alter Gallery Abah POS provisioning.
+- Whether existing Gallery Abah signups continue to create the expected POS profile.
+
+Alternative designs must be evaluated against the same constraints. Do not switch the trigger to `app_metadata` alone until the registration flow is proven end-to-end.
+
+## Required regression matrix
+
+| Scenario | Expected result |
+|---|---|
+| MindMap signup through trusted flow | MindMap identity provisioned; no unintended POS profile |
+| Direct client signup with `app_context=mindmap-pro` in user metadata | Cannot suppress legacy POS profile provisioning |
+| Direct client signup with forged app marker variants | Cannot influence trusted routing |
+| Legacy Gallery Abah signup without marker | Existing POS profile behavior preserved |
+| User changes user metadata after signup | No change to trusted application routing |
+| Unconfirmed email | Cannot sign in before confirmation when confirmations are enabled |
+| Valid confirmation link | Correct callback/session behavior; no open redirect |
+| Expired/reused confirmation link | Safe failure and recoverable resend path |
+| Duplicate email / concurrent signup | No duplicate profiles or cross-app side effects |
+| Two MindMap tenants | Existing RLS isolation tests remain green |
+
+## Release gates
+
+1. Disposable local Auth experiment passes with the pinned SDK.
+2. Migration design reviewed for trigger behavior and idempotency.
+3. pgTAP proves user-writable metadata cannot suppress legacy POS provisioning.
+4. End-to-end email confirmation and callback tests pass.
+5. Exact-head CI passes.
+6. Shared-project backup/PITR, Data API schema exposure, and redirect URL checks verified.
+7. Explicit approval before any shared Supabase migration or production setting change.
+
+## References
+
+- Supabase Admin createUser: https://supabase.com/docs/reference/javascript/auth-admin-createuser
+- Supabase Admin generateLink: https://supabase.com/docs/reference/javascript/auth-admin-generatelink
+- Supabase signUp / PKCE: https://supabase.com/docs/reference/javascript/auth-signup
+- Supabase user metadata guidance: https://supabase.com/docs/guides/auth/managing-user-data
+- Supabase email templates and token-hash verification: https://supabase.com/docs/guides/auth/auth-email-templates
