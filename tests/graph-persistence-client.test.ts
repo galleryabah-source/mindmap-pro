@@ -90,7 +90,7 @@ describe("canonical graph persistence client", () => {
       graph,
     } }));
     const client = createGraphPersistenceClient(fetcher);
-    await expect(client.loadMap("map/1")).resolves.toMatchObject({ id: "map/1", graph });
+    await expect(client.loadMap("map/1")).resolves.toMatchObject({ id: "map-1", graph });
     expect(fetcher).toHaveBeenCalledWith("/api/maps/map%2F1", expect.any(Object));
   });
 
