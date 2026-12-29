@@ -1,0 +1,47 @@
+# Trusted shared Auth provisioning remediation
+
+Status: isolated remediation branch; not approved for merge or production rollout.
+
+## Scope
+
+This branch changes the database provisioning decision from client-writable `auth.users.raw_user_meta_data` to server-controlled `auth.users.raw_app_meta_data`.
+
+- `app_metadata.app_context = mindmap-pro` is the only marker that suppresses Gallery Abah POS profile provisioning.
+- Browser-controlled `user_metadata.app_context` is ignored for routing.
+- Legacy Gallery Abah signups and unrecognized app markers continue to create the default POS profile.
+- The regression test includes an adversarial forged marker to prove the user metadata field cannot suppress POS provisioning.
+
+## Critical rollout dependency
+
+The existing browser signup currently calls public `supabase.auth.signUp()` and supplies `app_context` in user metadata. It does not set trusted `app_metadata`.
+
+After this trigger change, that current browser signup would be treated as a legacy/default signup and would create a POS profile. Therefore **this migration must not be applied to any shared or production Auth database until the MindMap registration flow is replaced by a tested server-controlled provisioning flow**.
+
+The local experiment established that:
+- Admin `createUser()` can persist trusted `app_metadata` while leaving email unconfirmed.
+- Admin `generateLink({ type: 'signup' })` returned an action link and hashed token for the unconfirmed Admin-created identity in the local CI Auth instance.
+
+It did not establish email delivery, callback completion, token replay/expiry handling, or equivalence to the existing PKCE client signup. No production-safe end-to-end implementation is claimed yet.
+
+## Required server flow before release
+
+1. Validate signup input and apply rate limiting / abuse controls.
+2. Use a server-only Admin client to create the identity with trusted `app_metadata.app_context = mindmap-pro` and email unconfirmed.
+3. Generate a supported confirmation link for the created identity.
+4. Deliver the link through an approved transactional email provider without logging tokens or service credentials.
+5. Consume the confirmation token through a server callback using Supabase's documented token-hash verification flow; set secure session cookies and enforce a same-origin/allowlisted redirect.
+6. Test resend, duplicate email, expired/replayed tokens, interrupted signup, and concurrency.
+7. Ensure Admin/service-role credentials are never exposed to the browser or client bundle.
+
+Do not auto-confirm users to bypass email verification. Do not assume that successful `generateLink` API response proves delivery or a complete signup lifecycle.
+
+## Validation gates
+
+- pgTAP proves trusted `app_metadata` routes MindMap identities and forged `user_metadata` cannot suppress POS provisioning.
+- Public signup and email confirmation complete end-to-end in disposable local infrastructure.
+- Gallery Abah legacy signup behavior remains unchanged.
+- Exact-head CI passes, including tenant isolation and independent-session concurrency.
+- Shared Supabase backup/PITR and Data API schema exposure are reviewed.
+- Explicit approval is obtained before any hosted migration or environment change.
+
+No hosted Supabase project, production database, Auth setting, or Vercel environment was changed by this branch.
