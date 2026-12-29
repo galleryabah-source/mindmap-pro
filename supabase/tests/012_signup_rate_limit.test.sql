@@ -22,6 +22,18 @@ select ok(not pg_catalog.has_function_privilege(
   'EXECUTE'
 ), 'anonymous role cannot reserve signup capacity');
 
+select ok(not pg_catalog.has_table_privilege(
+  'authenticated',
+  'mindmap.signup_rate_limit_buckets',
+  'SELECT'
+), 'authenticated role cannot read signup throttle buckets');
+
+select ok(not pg_catalog.has_table_privilege(
+  'anon',
+  'mindmap.signup_rate_limit_buckets',
+  'SELECT'
+), 'anonymous role cannot read signup throttle buckets');
+
 -- Only the trusted server role can call the RPC. Each key below is a synthetic
 -- 64-character HMAC digest; no raw email or network identifier is stored.
 set local role service_role;
