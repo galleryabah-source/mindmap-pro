@@ -52,7 +52,8 @@ export function AIStudioPanel() {
   const [isGenerating, setIsGenerating] = useState(false);
   const [isExtracting, setIsExtracting] = useState(false);
   const [sourceExtractionMethod, setSourceExtractionMethod] = useState<"text" | "manual">("manual");
-  const [sourceDocument, setSourceDocument] = useState<NonNullable<SourceDocumentResponse["data"]>["metadata"] | null>(null);\n  const sourceTextareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const [sourceDocument, setSourceDocument] = useState<NonNullable<SourceDocumentResponse["data"]>["metadata"] | null>(null);
+  const sourceTextareaRef = useRef<HTMLTextAreaElement | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -97,7 +98,15 @@ export function AIStudioPanel() {
     setNotice("Contoh dimuat. Jalankan validasi untuk melihat pratinjau.");
   }
 
-  function focusSourceReference(reference: KnowledgeDraft["topics"][number]["sourceReferences"][number]) {\n    const textarea = sourceTextareaRef.current;\n    if (!textarea) return;\n    textarea.focus();\n    textarea.setSelectionRange(reference.start, reference.end);\n    setNotice("Kutipan sumber dipilih pada posisi aslinya. Pastikan konteks sebelum menyetujui draft.");\n  }\n\n  function validateDraft() {
+  function focusSourceReference(reference: KnowledgeDraft["topics"][number]["sourceReferences"][number]) {
+    const textarea = sourceTextareaRef.current;
+    if (!textarea) return;
+    textarea.focus();
+    textarea.setSelectionRange(reference.start, reference.end);
+    setNotice("Kutipan sumber dipilih pada posisi aslinya. Pastikan konteks sebelum menyetujui draft.");
+  }
+
+  function validateDraft() {
     setError("");
     setNotice("");
     setPreview(null);
