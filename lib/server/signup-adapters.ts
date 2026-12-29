@@ -60,12 +60,12 @@ function parseIntentClaim(data: unknown):
 }
 
 function trustedMetadataMatches(
-  user: { email?: string | undefined; app_metadata?: Record<string, unknown> | undefined },
+  user: { email?: string | undefined; email_confirmed_at?: string | null | undefined; app_metadata?: Record<string, unknown> | undefined },
   input: { email: string; intentId: string; emailDigest: string },
 ): boolean {
   const metadata = user.app_metadata ?? {};
   return (
-    user.email?.trim().toLowerCase() === input.email &&
+    user.email?.trim().toLowerCase() === input.email &&\n    !user.email_confirmed_at &&
     metadata.app_context === "mindmap-pro" &&
     metadata.mindmap_signup_intent_id === input.intentId &&
     metadata.mindmap_signup_email_digest === input.emailDigest
