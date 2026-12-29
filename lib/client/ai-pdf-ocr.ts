@@ -53,7 +53,7 @@ export class BrowserPdfOcrError extends Error {
 
 function sanitizeFileName(fileName: string): string {
   return fileName.split(/[\\/]/).pop()
-    ?.replace(/[\\u0000-\\u001f\\u007f]/g, "")
+    ?.replace(/[\u0000-\u001f\u007f]/g, "")
     .trim()
     .slice(0, 120) ?? "";
 }
