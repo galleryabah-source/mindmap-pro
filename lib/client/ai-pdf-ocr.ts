@@ -106,7 +106,7 @@ export async function extractScannedPdfInBrowser(
       }).promise;
       pdfRef.current = pdfDocument;
 
-      if (pdfDocument.numPages < 1 || pdf.numPages > AI_PDF_OCR_LIMITS.maxPages) {
+      if (pdfDocument.numPages < 1 || pdfDocument.numPages > AI_PDF_OCR_LIMITS.maxPages) {
         throw new BrowserPdfOcrError(
           "OCR lokal dibatasi maksimal 5 halaman per dokumen. Pisahkan PDF menjadi beberapa bagian.",
           "OCR_PAGE_LIMIT",
