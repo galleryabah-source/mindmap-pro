@@ -2,11 +2,11 @@
 
 ## Status
 
-Design contract only. This document does not enable signup, configure a mail provider, create Auth users, or change hosted Supabase settings. The production signup route must remain disabled until the release gates below are implemented and verified.
+Implementation groundwork only. The strict input parser, signup orchestration, HMAC rate-limit adapter, and local database throttle migration are implemented, but no signup HTTP endpoint is enabled. No mail provider is configured, no Auth users are created by this code, and no hosted Supabase settings have changed. The production signup route must remain disabled until the remaining release gates below are implemented and verified.
 
 ## Trust boundary
 
-1. The browser submits only email, password, and a same-origin return target. It cannot choose an application context, role, tenant, or redirect host.
+1. The browser submits only email and password. The confirmation redirect is selected by server configuration; the browser cannot choose an application context, role, tenant, workspace, or redirect destination.
 2. A server route validates and normalizes input, applies abuse controls, and uses the server-only Supabase Admin client.
 3. The server assigns `app_metadata.app_context = "mindmap-pro"` during user creation. Client-writable `user_metadata` is never trusted for provisioning or authorization.
 4. Email confirmation remains required. Do not auto-confirm users.
