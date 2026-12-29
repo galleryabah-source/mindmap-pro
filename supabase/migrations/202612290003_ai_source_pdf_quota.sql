@@ -8,7 +8,7 @@ alter table public.ai_source_document_requests
 
 alter table public.ai_source_document_requests
   add constraint ai_source_document_requests_file_bytes_check
-    check (file_bytes between 1 and 5000000),
+    check (file_bytes between 1 and 4000000),
   add constraint ai_source_document_requests_file_extension_check
     check (file_extension in ('.txt', '.md', '.markdown', '.csv', '.tsv', '.pdf'));
 
@@ -37,7 +37,7 @@ begin
     or p_request_key is null
     or length(p_request_key) not between 8 and 128
     or p_file_bytes is null
-    or p_file_bytes not between 1 and 5000000
+    or p_file_bytes not between 1 and 4000000
     or p_file_extension is null
     or p_file_extension not in ('.txt', '.md', '.markdown', '.csv', '.tsv', '.pdf') then
     raise exception 'INVALID_SOURCE_DOCUMENT_REQUEST' using errcode = '22023';
@@ -93,5 +93,5 @@ grant execute on function public.reserve_ai_source_document_request(uuid, text, 
 comment on table public.ai_source_document_requests is
   'Minimal metadata-only daily quota ledger for authenticated text/PDF source extraction. No raw content or hashes are retained.';
 comment on function public.reserve_ai_source_document_request(uuid, text, integer, text) is
-  'Atomically reserves up to 10 source document extractions and 10 MB per user per Asia/Jakarta day; individual files are limited to 5 MB.';
+  'Atomically reserves up to 10 source document extractions and 10 MB per user per Asia/Jakarta day; individual files are limited to 4 MB.';
 commit;
