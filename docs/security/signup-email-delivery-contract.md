@@ -222,7 +222,7 @@ The signup route now verifies the signed Cloudflare assertion before consuming t
 
 ### Latest Cloudflare ingress hardening
 
-The Worker rejects requests whose hostname does not exactly match `MINDMAP_PUBLIC_HOST`. The signed canonical message now includes the complete request target (`pathname + search`) in addition to timestamp, method, and Cloudflare client IP; the origin verifier computes the same value. This prevents a signed assertion from being replayed against a modified query string. A regression test covers query tampering.
+The Worker rejects requests whose hostname does not exactly match `MINDMAP_PUBLIC_HOST`. The signed canonical message includes the complete request target (`pathname + search`), timestamp, method, application-owned client IP header, and signup body SHA-256 digest; the origin independently recomputes the same values. This prevents a signed assertion from being replayed against a modified query string. A regression test covers query tampering.
 
 Required Worker configuration:
 - `MINDMAP_PUBLIC_HOST`: exact public hostname routed to the Worker, without scheme or path.
@@ -241,3 +241,10 @@ This avoids depending on Cloudflare's rewriting of `CF-Connecting-IP` for Worker
 Operational rule: route the public hostname directly through this Worker, and do not place another same-zone Worker in front that mutates `x-real-ip`. Prefer a Cloudflare Tunnel for a private self-hosted origin, with direct public origin access blocked. For a public HTTPS origin, use dedicated per-hostname/zone Authenticated Origin Pulls (mTLS) and still retain the HMAC check. Cloudflare IP allowlisting alone is not proof that traffic came through this specific zone/Worker.
 
 The Worker now also rejects a missing or weak (under 32-byte) HMAC secret and strips incoming `CF-Connecting-IP`, `X-Forwarded-For`, `X-Real-IP`, and `True-Client-IP` before forwarding. Worker runtime tests exercise forged header replacement, exact host binding, HMAC signature construction, weak-secret rejection, and insecure/looping origin rejection.
+
+
+### Signed signup body integrity
+
+The signed canonical message now includes a SHA-256 digest of the signup request body in addition to timestamp, method, full request target, and verified client IP. The Worker computes this digest from a cloned stream and rejects signup bodies above 16 KiB before forwarding. The origin independently streams and hashes a clone with the same 16 KiB ceiling, compares the digest, and only then validates the HMAC. This prevents a captured/forwarded assertion from being reused with a modified signup payload and keeps body hashing bounded.
+
+The origin loop check compares normalized hostnames, not host-and-port pairs, so changing only the port cannot create a Worker self-loop. Regression tests cover body tampering, oversized payloads, forwarded-header forgery, and same-host/different-port origin loops.
