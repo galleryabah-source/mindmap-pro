@@ -139,6 +139,7 @@ export async function extractPdfDocument(
         page: pageNumber,
         start,
         end,
+        method: "pdf-text",
         ...(pageText ? {} : { empty: true }),
       });
 
