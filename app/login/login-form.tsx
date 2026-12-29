@@ -44,6 +44,7 @@ export function LoginForm({ initialMode = "sign-in", authConfigured = true }: { 
         email: email.trim(),
         password,
         options: {
+          data: { app_context: "mindmap-pro" },
           emailRedirectTo: new URL("/auth/callback", window.location.origin).toString(),
         },
       });
