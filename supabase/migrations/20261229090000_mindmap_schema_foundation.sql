@@ -1,6 +1,6 @@
 -- MindMap Pro: initial canonical workspace/map schema.
--- Apply only to a dedicated MindMap Pro Supabase project after reviewing the target project.
--- This migration intentionally does not touch any existing Supabase project automatically.
+-- Apply to the verified Gallery Abah Supabase project only after backup and review.
+-- All application objects are isolated in mindmap/mindmap_private; existing public objects are untouched.
 
 begin;
 
