@@ -1,6 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
 import { createServerClient } from "@supabase/ssr";
-import { spawn } from "node:child_process";
 
 const baseUrl = process.env.MINDMAP_BASE_URL ?? "http://127.0.0.1:3000";
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -14,10 +13,6 @@ if (!supabaseUrl || !anonKey || !serviceRoleKey) {
 const admin = createClient(supabaseUrl, serviceRoleKey, {
   auth: { autoRefreshToken: false, persistSession: false },
 });
-const publicClient = createClient(supabaseUrl, anonKey, {
-  auth: { autoRefreshToken: false, persistSession: false },
-});
-
 const suffix = `${Date.now()}-${Math.random().toString(16).slice(2)}`;
 const users = [];
 let workspaceId = null;
