@@ -94,11 +94,11 @@ describe("Cloudflare trusted proxy adapter", () => {
 
   it("rejects a signature bound to another route or method", async () => {
     const original = signedRequest();
-    const changedPath = new Request("https://mindmap.example.test/api/auth/resend", original);
+    const changedPath = new Request("https://mindmap.example.test/api/auth/resend", original.clone());
     await expect(getCloudflareTrustedClientFingerprint(changedPath))
       .rejects.toThrow("Cloudflare proxy signature is invalid.");
 
-    const changedMethod = new Request(original, { method: "PUT" });
+    const changedMethod = new Request(original.clone(), { method: "PUT" });
     await expect(getCloudflareTrustedClientFingerprint(changedMethod))
       .rejects.toThrow("Cloudflare proxy signature is invalid.");
   });
