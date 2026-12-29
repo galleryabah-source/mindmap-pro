@@ -106,7 +106,7 @@ export function validateKnowledgeDraft(input: unknown, sourceText: string, pageS
 
   const provenance = input.provenance;
   if (!boundedString(provenance.sourceId, 128, true)
-    || !["text", "ocr", "manual"].includes(String(provenance.extractionMethod))
+    || !["text", "pdf-text", "ocr", "manual"].includes(String(provenance.extractionMethod))
     || (provenance.provider !== undefined && !boundedString(provenance.provider, 120))
     || (provenance.model !== undefined && !boundedString(provenance.model, 160))
     || (provenance.modelVersion !== undefined && !boundedString(provenance.modelVersion, 80))) {
