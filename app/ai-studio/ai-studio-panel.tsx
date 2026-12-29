@@ -9,6 +9,7 @@ import {
   type KnowledgeDraft,
 } from "@/lib/domain/ai-knowledge-draft";
 import type { CanonicalGraph } from "@/lib/domain/graph-commands";
+import type { SourcePageSpan } from "@/lib/domain/source-page-map";
 import { AI_EDITOR_HANDOFF_KEY, createAIEditorHandoff } from "@/lib/domain/ai-editor-handoff";
 import styles from "./ai-studio.module.css";
 
@@ -38,7 +39,7 @@ const EXAMPLE_DRAFT = {
 type ValidatedPreview = { draft: KnowledgeDraft; graph: CanonicalGraph };
 type WorkspaceOption = { id: string; name: string };
 type GenerationResponse = { data?: { draft?: unknown; usage?: { model?: string; promptTokens?: number | null; completionTokens?: number | null } }; error?: { message?: string } };
-type SourceDocumentResponse = { data?: { text?: string; metadata?: { fileName: string; mediaType: string; byteSize: number; characterCount: number; sha256: string; extractionMethod: "text" } }; error?: { message?: string } };
+type SourceDocumentResponse = { data?: { text?: string; metadata?: { fileName: string; mediaType: string; byteSize: number; characterCount: number; pageCount?: number; sha256: string; extractionMethod: "text" | "pdf-text" }; pageSpans?: SourcePageSpan[]; provenanceToken?: string }; error?: { message?: string } };
 
 export function AIStudioPanel() {
   const router = useRouter();
@@ -54,7 +55,9 @@ export function AIStudioPanel() {
   const [aiMaxSourceCharacters, setAiMaxSourceCharacters] = useState(50000);
   const [isGenerating, setIsGenerating] = useState(false);
   const [isExtracting, setIsExtracting] = useState(false);
-  const [sourceExtractionMethod, setSourceExtractionMethod] = useState<"text" | "manual">("manual");
+  const [sourceExtractionMethod, setSourceExtractionMethod] = useState<"text" | "pdf-text" | "manual">("manual");
+  const [sourcePageSpans, setSourcePageSpans] = useState<SourcePageSpan[] | null>(null);
+  const [sourceProvenanceToken, setSourceProvenanceToken] = useState<string | null>(null);
   const [sourceDocument, setSourceDocument] = useState<NonNullable<SourceDocumentResponse["data"]>["metadata"] | null>(null);
   const sourceTextareaRef = useRef<HTMLTextAreaElement | null>(null);
 
@@ -95,6 +98,8 @@ export function AIStudioPanel() {
     setSourceText(EXAMPLE_SOURCE);
     setSourceExtractionMethod("manual");
     setSourceDocument(null);
+    setSourcePageSpans(null);
+    setSourceProvenanceToken(null);
     setDraftJson(JSON.stringify(EXAMPLE_DRAFT, null, 2));
     setPreview(null);
     setError("");
@@ -115,7 +120,7 @@ export function AIStudioPanel() {
     setPreview(null);
     try {
       const parsed: unknown = JSON.parse(draftJson);
-      const draft = validateKnowledgeDraft(parsed, sourceText);
+      const draft = validateKnowledgeDraft(parsed, sourceText, sourcePageSpans ?? undefined);
       const graph = knowledgeDraftToCanonicalGraph(draft);
       setPreview({ draft, graph });
       setNotice("Validasi berhasil. Periksa sumber, peringatan, dan struktur sebelum mengunduh.");
@@ -143,8 +148,10 @@ export function AIStudioPanel() {
         throw new Error(payload.error?.message ?? "Dokumen tidak dapat diekstrak.");
       }
       setSourceText(payload.data.text);
-      setSourceExtractionMethod("text");
+      setSourceExtractionMethod(payload.data.metadata.extractionMethod);
       setSourceDocument(payload.data.metadata);
+      setSourcePageSpans(payload.data.pageSpans ?? null);
+      setSourceProvenanceToken(payload.data.provenanceToken ?? null);
       setDraftJson("");
       setNotice(`Dokumen ${payload.data.metadata.fileName} berhasil diekstrak sebagai teks UTF-8. Konten tidak disimpan ke server.`);
     } catch (cause) {
@@ -171,13 +178,14 @@ export function AIStudioPanel() {
           workspaceId,
           sourceText,
           extractionMethod: sourceExtractionMethod,
+          ...(sourceProvenanceToken ? { sourceProvenanceToken } : {}),
         }),
       });
       const payload = await response.json() as GenerationResponse;
       if (!response.ok || !payload.data?.draft) {
         throw new Error(payload.error?.message ?? "Generasi AI tidak dapat diselesaikan.");
       }
-      const draft = validateKnowledgeDraft(payload.data.draft, sourceText);
+      const draft = validateKnowledgeDraft(payload.data.draft, sourceText, sourcePageSpans ?? undefined);
       const graph = knowledgeDraftToCanonicalGraph(draft);
       setDraftJson(JSON.stringify(draft, null, 2));
       setPreview({ draft, graph });
@@ -271,10 +279,10 @@ export function AIStudioPanel() {
           <div className={styles.documentImport}>
             <label className={styles.uploadButton}>
               {isExtracting ? <LoaderCircle size={15} className={styles.spinner} aria-hidden="true" /> : <Upload size={15} aria-hidden="true" />}
-              {isExtracting ? "Mengekstrak..." : "Unggah dokumen teks"}
+              {isExtracting ? "Mengekstrak..." : "Unggah dokumen"}
               <input
                 type="file"
-                accept=".txt,.md,.markdown,.csv,.tsv,text/plain,text/markdown,text/csv,text/tab-separated-values"
+                accept=".pdf,application/pdf,.txt,.md,.markdown,.csv,.tsv,text/plain,text/markdown,text/csv,text/tab-separated-values"
                 disabled={!workspaceId || isExtracting || isGenerating}
                 onChange={(event) => {
                   const file = event.target.files?.[0];
@@ -283,7 +291,7 @@ export function AIStudioPanel() {
                 }}
               />
             </label>
-            <span>TXT · MD · CSV · TSV · UTF-8 · maks. 1 MB/file · 10 file atau 10 MB/hari per pengguna</span>
+            <span>PDF (maks. 5 MB, 100 halaman) · TXT · MD · CSV · TSV (maks. 1 MB) · kuota gabungan 10 MB/hari per pengguna</span>
           </div>
           {sourceDocument ? (
             <div className={styles.documentMetadata}>
@@ -299,16 +307,18 @@ export function AIStudioPanel() {
               setSourceText(event.target.value);
               setSourceExtractionMethod("manual");
               setSourceDocument(null);
+              setSourcePageSpans(null);
+              setSourceProvenanceToken(null);
               setPreview(null);
               setError("");
             }}
             maxLength={200000}
             rows={12}
-            placeholder="Unggah TXT/MD/CSV/TSV atau tempel teks dokumen di sini. Maksimal 200.000 karakter."
+            placeholder="Unggah PDF/TXT/MD/CSV/TSV atau tempel teks dokumen di sini. Maksimal 200.000 karakter."
             aria-label="Teks sumber"
           />
           <div className={styles.panelFooter}>
-            <span>{sourceStats.words.toLocaleString("id-ID")} kata · metode sumber: {sourceExtractionMethod === "text" ? "ekstraksi file UTF-8" : "input manual"}; AI mengirim teks hanya setelah Generate.</span>
+            <span>{sourceStats.words.toLocaleString("id-ID")} kata · metode sumber: {sourceExtractionMethod === "pdf-text" ? "ekstraksi teks PDF per halaman" : sourceExtractionMethod === "text" ? "ekstraksi file UTF-8" : "input manual"}; AI mengirim teks hanya setelah Generate.</span>
           </div>
         </div>
 
