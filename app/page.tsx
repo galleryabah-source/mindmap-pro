@@ -176,23 +176,26 @@ export default function HomePage() {
 
   useEffect(() => {
     if (!ready) return;
-    try {
-      const raw = window.sessionStorage.getItem(AI_EDITOR_HANDOFF_KEY);
-      if (!raw) return;
-      window.sessionStorage.removeItem(AI_EDITOR_HANDOFF_KEY);
-      const pending = parseAIEditorHandoff(raw);
-      setPendingAIImport(pending);
-      setNotice("Draft AI tervalidasi dan menunggu persetujuan sebelum mengganti kanvas.");
-    } catch (error) {
+    const timer = window.setTimeout(() => {
       try {
+        const raw = window.sessionStorage.getItem(AI_EDITOR_HANDOFF_KEY);
+        if (!raw) return;
         window.sessionStorage.removeItem(AI_EDITOR_HANDOFF_KEY);
-      } catch {
-        // Session storage may be unavailable; do not affect the current draft.
+        const pending = parseAIEditorHandoff(raw);
+        setPendingAIImport(pending);
+        setNotice("Draft AI tervalidasi dan menunggu persetujuan sebelum mengganti kanvas.");
+      } catch (error) {
+        try {
+          window.sessionStorage.removeItem(AI_EDITOR_HANDOFF_KEY);
+        } catch {
+          // Session storage may be unavailable; do not affect the current draft.
+        }
+        setNotice(error instanceof Error
+          ? `Handoff AI ditolak: ${error.message} Draft editor saat ini tidak berubah.`
+          : "Handoff AI ditolak. Draft editor saat ini tidak berubah.");
       }
-      setNotice(error instanceof Error
-        ? `Handoff AI ditolak: ${error.message} Draft editor saat ini tidak berubah.`
-        : "Handoff AI ditolak. Draft editor saat ini tidak berubah.");
-    }
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, [ready]);
 
   const copyPageLink = useCallback(async () => {
