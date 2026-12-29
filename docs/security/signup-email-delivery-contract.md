@@ -2,7 +2,7 @@
 
 ## Status
 
-Implementation groundwork only. The strict input parser, server-only Supabase Admin client, HMAC-keyed signup rate limiter, pure signup state machine, request-side signup orchestration contract, durable signup intent ledger, and atomic Auth intent binding are implemented. CI run #1239 passed the isolated Supabase migration and pgTAP suite (13 files, 223 tests), trusted Admin lifecycle, authenticated API/tenant isolation, and graph concurrency checks. The signup HTTP endpoint is not enabled. A private transactional confirmation outbox schema and service-role RPC lifecycle have now been added on this branch; their new pgTAP coverage is awaiting CI. No mail provider is configured, no hosted Supabase settings have changed, and the public browser signup flow remains unchanged.
+Implementation groundwork only. The strict input parser, server-only Supabase Admin client, HMAC-keyed signup rate limiter, pure signup state machine, request-side signup orchestration contract, durable signup intent ledger, and atomic Auth intent binding are implemented. CI run #1239 passed the isolated Supabase migration and pgTAP suite (13 files, 223 tests), trusted Admin lifecycle, authenticated API/tenant isolation, and graph concurrency checks. The signup HTTP endpoint is not enabled. A private transactional confirmation outbox schema and service-role RPC lifecycle have now been added on this branch; their new pgTAP coverage is awaiting CI. No mail provider is configured, no hosted Supabase settings have changed, and the browser-side signup control is now disabled on this branch.
 
 Production signup must remain disabled until concrete server adapters, server signup route, worker runtime, trusted proxy source, provider policy, and end-to-end signup delivery tests are implemented and verified.
 
@@ -47,7 +47,7 @@ The database migration `20261229090010_mindmap_signup_rate_limit.sql` adds a sha
 
 The server adapter in `lib/server/signup-rate-limiter.ts` HMACs identifiers with the independent `SIGNUP_RATE_LIMIT_HMAC_SECRET` before calling the RPC. The database stores only 64-character digests; it never receives raw email addresses or network identifiers. The secret must contain at least 32 bytes and is server-only. Missing configuration, malformed RPC output, or database errors fail closed. The network fingerprint must come from a deployment-configured trusted proxy adapter; do not derive it from an arbitrary client-supplied header.
 
-Regression coverage is in `supabase/tests/012_signup_rate_limit.test.sql` and `tests/signup-rate-limiter.test.ts`. The HTTP route remains disabled until trusted proxy identity and all other production adapters are wired and end-to-end tested.
+Regression coverage is in `supabase/tests/012_signup_rate_limit.test.sql` and `tests/signup-rate-limiter.test.ts`. The HTTP route remains disabled until trusted proxy identity and all other production adapters are wired and end-to-end tested. The login UI now disables browser signup and displays a maintenance/security notice.
 
 ## Request-side signup orchestration
 
@@ -165,3 +165,13 @@ The worker module also exposes `processSignupConfirmationBatch` for a scheduler 
 ### Retry-exhaustion reconciliation guard
 
 An outbox item at the maximum of 12 attempts must not return to `pending`, even when provider evidence says the previous attempt was not accepted. Reconciliation instead moves the item to `manual_review`. This preserves the database invariant that pending work has retry capacity remaining and prevents an operator action from bypassing the retry ceiling.
+
+
+## Current branch checkpoint (29 Dec 2026)
+
+- Browser-side signup is disabled in `app/login/login-form.tsx`; existing password login remains available.
+- Concrete server-only Supabase adapters exist in `lib/server/signup-adapters.ts` and `lib/server/signup-delivery-adapters.ts`.
+- The request orchestration, intent ledger, atomic enqueue, worker adapter, and bounded batch runner are implemented on this isolated branch.
+- No HTTP signup route is present. The network/client fingerprint argument is not yet produced by a verified proxy adapter; do not pass a raw request header into `createTrustedSignupDependencies`.
+- No provider is selected and no real email is sent. No scheduler/worker runtime is deployed.
+- CI on commit `33269fe363560bba7518e7dcd1a1bc631f5451df`: web checks and dependency audit passed in both push and PR workflows. In PR workflow, pgTAP and the trusted Admin lifecycle passed; the production build/integration sequence was still running at the last observation. Do not claim full exact-head CI until the workflow concludes.
