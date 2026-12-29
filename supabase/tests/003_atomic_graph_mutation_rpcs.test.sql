@@ -29,9 +29,9 @@ select ok((select prosecdef and proconfig @> array['search_path=""']
   from pg_catalog.pg_proc where oid='mindmap.restore_map_revision(uuid,integer,integer,text)'::regprocedure),
   'restore_map_revision is SECURITY DEFINER with an empty search_path');
 
-select ok(not has_schema_privilege('authenticated','private','USAGE'),
+select ok(not has_schema_privilege('authenticated','mindmap_private','USAGE'),
   'authenticated role cannot access private RPC helper schema');
-select ok(not has_schema_privilege('anon','private','USAGE'),
+select ok(not has_schema_privilege('anon','mindmap_private','USAGE'),
   'anonymous role cannot access private RPC helper schema');
 
 select ok(mindmap_private.is_safe_graph_json('{"nested":{"value":[1,true,null]}}'::jsonb),
