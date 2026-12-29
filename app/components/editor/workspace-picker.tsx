@@ -103,7 +103,7 @@ export function WorkspacePicker({
     } finally {
       setLoadingWorkspaces(false);
     }
-  }, []);
+  }, [workspaceId]);
 
   const loadMaps = useCallback(async (nextWorkspaceId: string) => {
     setLoadingMaps(true);
