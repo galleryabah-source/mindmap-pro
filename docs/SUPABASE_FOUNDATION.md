@@ -1,7 +1,7 @@
 # Supabase Foundation — MindMap Pro
 
 ## Scope
-This milestone defines the initial canonical relational schema and SSR client setup. It does not link or mutate any existing Supabase project. The connected account currently contains other projects; only a dedicated MindMap Pro project may be linked after its identity and cost are verified.
+This milestone defines the canonical relational schema, Supabase SSR browser/server clients, session refresh proxy, sign-up/sign-in and PKCE callback, authenticated workspace API, and first-workspace creation flow. It does not link or mutate any existing Supabase project. Only a dedicated MindMap Pro project may be linked after its identity and cost are verified.
 
 ## Schema
 Migration `supabase/migrations/202610260001_initial_workspace_map_schema.sql` defines:
@@ -21,7 +21,7 @@ Copy `.env.example` to `.env.local`, then fill in only the URL and publishable k
 - `NEXT_PUBLIC_SUPABASE_URL`
 - `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
 
-The code uses `@supabase/ssr` browser/server clients and a Next.js 16 `proxy.ts` session-refresh hook. If credentials are absent, the proxy leaves the current local editor usable; cloud features must not be enabled until the project has been verified and the migration tested.
+The code uses `@supabase/ssr` browser/server clients and a Next.js 16 `proxy.ts` session-refresh hook. If credentials are absent, the proxy leaves the current local editor usable and the login/register pages explicitly disable cloud authentication. Cloud features must not be enabled until the project has been verified and the migration tested.
 
 ## Data API exposure prerequisite
 
@@ -53,5 +53,5 @@ A pgTAP starter suite lives at `supabase/tests/001_schema_security.test.sql`. It
 5. Generate TypeScript database types and commit them only after schema validation.
 6. Run Supabase security/performance advisors and test backup/restore before production.
 
-## Not yet implemented
-The editor does not yet use Supabase Auth, server persistence, or collaborative sync. Drafts remain local until the authenticated API and save/recovery flow are implemented and tested.
+## Current hosted readiness
+The application contains Supabase Auth UI and server-side session handling, authenticated workspace creation, and graph persistence APIs. However, the Vercel project currently has no Supabase environment variables, so hosted registration/login and cloud persistence cannot work until a dedicated project is provisioned and configured. Drafts remain local and device-specific until a user explicitly saves a map to a verified cloud workspace. Collaborative sync is not implemented.
