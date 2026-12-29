@@ -25,7 +25,7 @@ export type SignupServiceDependencies = {
     normalizedEmail: string;
     requestId: string;
   }): Promise<
-    | { kind: "claimed"; intentId: string; leaseToken: string }
+    | { kind: "claimed"; intentId: string; leaseToken: string; emailDigest: string }
     | { kind: "already_active" }
   >;
 
@@ -36,7 +36,11 @@ export type SignupServiceDependencies = {
   ensureUnconfirmedUser(input: {
     email: string;
     password: string;
-    appMetadata: { app_context: "mindmap-pro" };
+    appMetadata: {
+      app_context: "mindmap-pro";
+      mindmap_signup_intent_id: string;
+      mindmap_signup_email_digest: string;
+    };
   }): Promise<{ user: SignupUser | null; errorCode?: string }>;
 
   /**
@@ -103,7 +107,11 @@ export async function runTrustedSignup(
   const identity = await dependencies.ensureUnconfirmedUser({
     email: normalizedEmail,
     password: input.password,
-    appMetadata: { app_context: "mindmap-pro" },
+    appMetadata: {
+      app_context: "mindmap-pro",
+      mindmap_signup_intent_id: intent.intentId,
+      mindmap_signup_email_digest: intent.emailDigest,
+    },
   });
 
   // Keep the public response generic. A durable adapter must leave the intent
