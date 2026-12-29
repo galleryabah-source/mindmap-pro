@@ -51,6 +51,7 @@ import { addChildTopic, addCrossLink, deleteCrossLinks, deleteTopicSubtree, move
 import { fromCanonicalGraph, toCanonicalGraph } from "@/lib/domain/graph-adapter";
 import { createHistory, recordHistorySnapshot, redoHistory, syncHistoryPresent, undoHistory, type HistoryState } from "@/lib/domain/history";
 import { EDITOR_PREFERENCES_EVENT, readEditorPreferences, writeEditorPreferences, type EditorTheme } from "@/lib/client/editor-preferences";
+import { AI_EDITOR_HANDOFF_KEY, parseAIEditorHandoff } from "@/lib/domain/ai-editor-handoff";
 
 const STORAGE_KEY = "mindmap-pro:local-draft:v2";
 const LEGACY_STORAGE_KEY = "mindmap-pro:local-draft:v1";
@@ -77,6 +78,7 @@ export default function HomePage() {
   const [restoreSafe, setRestoreSafe] = useState(false);
   const [recoveryBackupSafe, setRecoveryBackupSafe] = useState(false);
   const [notice, setNotice] = useState("");
+  const [pendingAIImport, setPendingAIImport] = useState<ReturnType<typeof parseAIEditorHandoff> | null>(null);
   const [activeCloudMap, setActiveCloudMap] = useState<Pick<CloudMapDocument, "id" | "workspaceId" | "revision"> | null>(null);
   const importInputRef = useRef<HTMLInputElement>(null);
   const activeCloudMapId = activeCloudMap?.id ?? null;
@@ -171,6 +173,30 @@ export default function HomePage() {
       window.removeEventListener("pagehide", flushOnPageHide);
     };
   }, [nodes, edges, title, ready, restoreSafe, activeCloudMapId]);
+
+  useEffect(() => {
+    if (!ready) return;
+    const timer = window.setTimeout(() => {
+      try {
+        const raw = window.sessionStorage.getItem(AI_EDITOR_HANDOFF_KEY);
+        if (!raw) return;
+        window.sessionStorage.removeItem(AI_EDITOR_HANDOFF_KEY);
+        const pending = parseAIEditorHandoff(raw);
+        setPendingAIImport(pending);
+        setNotice("Draft AI tervalidasi dan menunggu persetujuan sebelum mengganti kanvas.");
+      } catch (error) {
+        try {
+          window.sessionStorage.removeItem(AI_EDITOR_HANDOFF_KEY);
+        } catch {
+          // Session storage may be unavailable; do not affect the current draft.
+        }
+        setNotice(error instanceof Error
+          ? `Handoff AI ditolak: ${error.message} Draft editor saat ini tidak berubah.`
+          : "Handoff AI ditolak. Draft editor saat ini tidak berubah.");
+      }
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [ready]);
 
   const copyPageLink = useCallback(async () => {
     try {
@@ -521,6 +547,25 @@ export default function HomePage() {
     }
   }, [remember, setNodes, setEdges, restoreSafe, recoveryBackupSafe]);
 
+  const applyPendingAIImport = useCallback(() => {
+    if (!pendingAIImport) return;
+    remember();
+    setNodes(pendingAIImport.nodes);
+    setEdges(pendingAIImport.edges);
+    setTitle(pendingAIImport.title);
+    setSelectedId(pendingAIImport.nodes.some((node) => node.id === "root")
+      ? "root"
+      : pendingAIImport.nodes[0]?.id ?? null);
+    setActiveCloudMap(null);
+    setPendingAIImport(null);
+    setNotice("Draft AI diimpor ke editor sebagai draft lokal. Data cloud tidak diubah.");
+  }, [pendingAIImport, remember, setNodes, setEdges]);
+
+  const cancelPendingAIImport = useCallback(() => {
+    setPendingAIImport(null);
+    setNotice("Impor draft AI dibatalkan. Isi editor sebelumnya tetap dipertahankan.");
+  }, []);
+
   const exportJson = useCallback(() => {
     try {
       const mapDocument = serializeMapDocument(title, nodes, edges);
@@ -660,6 +705,25 @@ export default function HomePage() {
 
         <footer className="statusbar"><div><span className="status-check"><Check size={11} /></span> {notice || "Draft lokal"} <span className="status-divider">/</span> {nodes.length} topik</div><div className="status-right"><span>100%</span><span className="status-divider">·</span><span>Autosave perangkat</span>{recoveryBackupSafe && <button onClick={exportRecoveryBackup} aria-label="Unduh salinan recovery" title="Unduh salinan recovery"><ArrowDownToLine size={13} /></button>}<button onClick={exportJson}><ArrowDownToLine size={13} /> JSON</button></div></footer>
       </section>
+
+      {pendingAIImport ? (
+        <div className="ai-import-backdrop">
+          <section className="ai-import-dialog" role="dialog" aria-modal="true" aria-labelledby="ai-import-title">
+            <span className="panel-eyebrow">AI KNOWLEDGE STUDIO / REVIEW GATE</span>
+            <h2 id="ai-import-title">Impor draft AI ke editor?</h2>
+            <p>Draft telah lolos validasi struktur dan kutipan. Tindakan ini akan mengganti isi kanvas aktif setelah persetujuan. Draft lokal sebelumnya tetap tersedia melalui riwayat undo jika operasi berhasil.</p>
+            <div className="ai-import-summary">
+              <strong>{pendingAIImport.title}</strong>
+              <span>{pendingAIImport.nodes.length} topik · {pendingAIImport.edges.length} cross-link</span>
+            </div>
+            <div className="ai-import-warning">Impor hanya membuat draft lokal pada perangkat ini. Tidak ada penyimpanan cloud atau perubahan workspace cloud.</div>
+            <div className="ai-import-actions">
+              <button className="secondary-button" type="button" autoFocus onClick={cancelPendingAIImport}>Batal</button>
+              <button className="primary-button" type="button" onClick={applyPendingAIImport}>Setujui dan ganti kanvas</button>
+            </div>
+          </section>
+        </div>
+      ) : null}
 
       {mobilePanel !== "none" && <div className="mobile-sheet-backdrop" onClick={() => setMobilePanel("none")}><section className="mobile-sheet" onClick={(event) => event.stopPropagation()}><div className="sheet-handle" /><div className="sheet-header"><strong>{mobilePanel === "outline" ? "Outline" : "Properti topik"}</strong><button className="icon-button" onClick={() => setMobilePanel("none")}><X size={17} /></button></div>{mobilePanel === "outline" ? <div className="sheet-list">{nodes.map((node) => <button key={node.id} onClick={() => { setSelectedId(node.id); setMobilePanel("inspector"); }}><GitBranch size={15} />{String(node.data.label ?? "Topik")}<ArrowRight size={14} /></button>)}</div> : <div className="sheet-editor"><label className="field-label">Nama topik</label><textarea rows={2} value={selectedLabel} onFocus={remember} onChange={(event) => renameSelected(event.target.value)} /><button className="primary-button" onClick={() => addTopic(true)}><Plus size={15} /> Tambah cabang</button></div>}</section></div>}
     </main>

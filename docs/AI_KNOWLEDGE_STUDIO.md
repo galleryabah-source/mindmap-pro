@@ -112,3 +112,16 @@ The extraction quota is separate from the AI generation quota. Uploading a file 
 The review panel displays every validated verbatim quotation grouped by topic, including page/section metadata when available and exact UTF-16 character offsets. Selecting a quotation focuses the source textarea and selects the corresponding original character range. This makes citation review traceable without transforming the source text or mutating the canonical graph.
 
 The inspector is a review aid, not an independent proof of factual correctness. Reviewers must inspect surrounding context, especially where the same sentence occurs multiple times or OCR quality is uncertain. A draft cannot be accepted until its structural and exact-quote validation has passed.
+
+## Explicit editor handoff (UI-03M)
+
+After source validation and human review, the user may choose **Buka di editor**. The browser places only the canonical MindMap Pro v2 graph document in a same-tab `sessionStorage` handoff with a five-minute expiry, then navigates to the editor. Source text and uploaded files are not included.
+
+The editor revalidates the handoff using the canonical document lifecycle and displays a confirmation dialog. It does not replace the current canvas until the user explicitly confirms. On confirmation:
+- The current editor snapshot is recorded in undo history.
+- The accepted graph is loaded into the local editor state.
+- The active cloud-map binding is cleared so the import cannot silently overwrite a cloud map.
+- The normal local-device autosave path is used.
+- No cloud save or provider request is triggered.
+
+Cancel leaves the current editor content unchanged. Expired, malformed or structurally invalid handoffs are rejected. The existing JSON download/import workflow remains available as a fallback.

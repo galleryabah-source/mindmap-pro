@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { AlertCircle, ArrowDownToLine, CheckCircle2, FileText, LoaderCircle, ShieldCheck, Sparkles, Upload, WandSparkles } from "lucide-react";
 import {
   knowledgeDraftToCanonicalGraph,
@@ -8,6 +9,7 @@ import {
   type KnowledgeDraft,
 } from "@/lib/domain/ai-knowledge-draft";
 import type { CanonicalGraph } from "@/lib/domain/graph-commands";
+import { AI_EDITOR_HANDOFF_KEY, createAIEditorHandoff } from "@/lib/domain/ai-editor-handoff";
 import styles from "./ai-studio.module.css";
 
 const EXAMPLE_SOURCE = "Strategi organisasi dimulai dari tujuan yang terukur. Risiko dipantau secara berkala.";
@@ -39,6 +41,7 @@ type GenerationResponse = { data?: { draft?: unknown; usage?: { model?: string; 
 type SourceDocumentResponse = { data?: { text?: string; metadata?: { fileName: string; mediaType: string; byteSize: number; characterCount: number; sha256: string; extractionMethod: "text" } }; error?: { message?: string } };
 
 export function AIStudioPanel() {
+  const router = useRouter();
   const [sourceText, setSourceText] = useState("");
   const [draftJson, setDraftJson] = useState("");
   const [preview, setPreview] = useState<ValidatedPreview | null>(null);
@@ -186,6 +189,17 @@ export function AIStudioPanel() {
       setError(cause instanceof Error ? cause.message : "Generasi AI tidak dapat diselesaikan.");
     } finally {
       setIsGenerating(false);
+    }
+  }
+
+  function openInEditor() {
+    if (!preview) return;
+    try {
+      const handoff = createAIEditorHandoff(preview.graph);
+      window.sessionStorage.setItem(AI_EDITOR_HANDOFF_KEY, JSON.stringify(handoff));
+      router.push("/");
+    } catch {
+      setError("Draft tidak dapat diteruskan ke editor. Unduh JSON sebagai cadangan.");
     }
   }
 
@@ -339,6 +353,9 @@ export function AIStudioPanel() {
       <div className={styles.actions}>
         <button className={styles.validateButton} type="button" onClick={validateDraft} disabled={!sourceText.trim() || !draftJson.trim()}>
           <ShieldCheck size={16} aria-hidden="true" /> Validasi dan pratinjau
+        </button>
+        <button className={styles.acceptButton} type="button" onClick={openInEditor} disabled={!preview}>
+          <Sparkles size={16} aria-hidden="true" /> Buka di editor
         </button>
         <button className={styles.acceptButton} type="button" onClick={acceptAndDownload} disabled={!preview}>
           <ArrowDownToLine size={16} aria-hidden="true" /> Terima dan unduh JSON
