@@ -43,6 +43,40 @@ describe("canonical graph persistence client", () => {
     );
   });
 
+  it("lists map revisions and validates revision metadata", async () => {
+    const fetcher = vi.fn().mockResolvedValue(response({ data: [{
+      revision: 3,
+      schema_version: 1,
+      created_at: "2026-01-03T00:00:00Z",
+      created_by: "user-1",
+      note: "Manual save",
+    }, {
+      revision: 2,
+      schema_version: 1,
+      created_at: "2026-01-02T00:00:00Z",
+      created_by: null,
+      note: null,
+    }], pagination: { limit: 20, hasMore: false, nextBefore: null } }));
+    const client = createGraphPersistenceClient(fetcher);
+
+    await expect(client.listRevisions("map/1", 20)).resolves.toMatchObject([
+      { revision: 3, schema_version: 1, note: "Manual save" },
+      { revision: 2, schema_version: 1, note: null },
+    ]);
+    expect(fetcher).toHaveBeenCalledWith(
+      "/api/maps/map%2F1/revisions?limit=20",
+      expect.objectContaining({ method: "GET", credentials: "same-origin", cache: "no-store" }),
+    );
+
+    const malformed = createGraphPersistenceClient(vi.fn().mockResolvedValue(response({ data: [{
+      revision: 0, schema_version: 1, created_at: "2026-01-01T00:00:00Z",
+    }] })));
+    await expect(malformed.listRevisions("map-1")).rejects.toMatchObject({
+      code: "INVALID_PERSISTENCE_RESPONSE",
+      status: 502,
+    });
+  });
+
   it("loads a map snapshot and preserves its canonical graph", async () => {
     const fetcher = vi.fn().mockResolvedValue(response({ data: {
       id: "map-1",
