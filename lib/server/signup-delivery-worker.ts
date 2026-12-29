@@ -127,7 +127,7 @@ export type SignupDeliveryBatchResult = {
   failedPermanent: number;
   deliveryUnknown: number;
   outcomeRecordingFailed: number;
-  stoppedBecause: "empty" | "limit";
+  stoppedBecause: "empty" | "limit" | "outcome_recording_failed";
 };
 
 /**
