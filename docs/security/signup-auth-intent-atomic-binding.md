@@ -110,3 +110,8 @@ The first implementation is present on the isolated security branch in `20261229
 ## Short-lease crash recovery checkpoint
 
 Migration `20261229090014_mindmap_signup_intent_lease_recovery.sql` separates the short claim lease from the longer intent retention expiry. An expired `reserved` or `identity_created` intent can be reclaimed atomically under the email advisory lock with a rotated lease-token digest. When the identity binding already committed, the claim response returns the existing Auth user ID so request orchestration can resume that identity rather than create a duplicate. The new pgTAP regression is `supabase/tests/015_signup_intent_lease_recovery.test.sql`. This remains isolated-branch work pending CI validation.
+
+
+## Concrete server adapter checkpoint
+
+The branch now includes `lib/server/signup-adapters.ts`, a server-only adapter for durable intent claim, trusted Auth identity creation/recovery, and atomic confirmation-outbox enqueue. It uses separate HMAC digests for intent email and request idempotency keys, stores only a SHA-256 digest of the lease token, validates trusted app metadata before resuming an existing Auth identity, and fails closed when identity ownership cannot be proven. The adapter deliberately accepts a client fingerprint only as an injected value; it does not parse browser-supplied forwarding headers. The signup HTTP route remains absent and no email is sent from this request-side adapter. Adapter tests are in `tests/signup-adapters.test.ts`; CI is pending.
