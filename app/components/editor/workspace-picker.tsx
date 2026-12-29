@@ -289,11 +289,11 @@ export function WorkspacePicker({
     window.setTimeout(() => triggerRef.current?.focus(), 0);
   }, []);
 
-  const handleDialogKeyDown = useCallback((event: KeyboardEvent<HTMLDivElement>) => {
+  const handleDialogKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key !== "Escape") return;
     event.preventDefault();
     closeDialog();
-  }, [closeDialog]);
+  };
 
   const isActiveInWorkspace = Boolean(activeMap && activeMap.workspaceId === workspaceId);
 
