@@ -8,9 +8,9 @@ import styles from "./login.module.css";
 
 type Mode = "sign-in" | "sign-up";
 
-export function LoginForm() {
+export function LoginForm({ initialMode = "sign-in", authConfigured = true }: { initialMode?: Mode; authConfigured?: boolean }) {
   const router = useRouter();
-  const [mode, setMode] = useState<Mode>("sign-in");
+  const [mode, setMode] = useState<Mode>(initialMode);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
@@ -19,6 +19,10 @@ export function LoginForm() {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!authConfigured) {
+      setError("Login dan pendaftaran belum diaktifkan. Administrator perlu menghubungkan project Supabase MindMap Pro terlebih dahulu.");
+      return;
+    }
     setBusy(true);
     setMessage("");
     setError("");
@@ -94,7 +98,8 @@ export function LoginForm() {
           />
           {error ? <p className={styles.error} role="alert">{error}</p> : null}
           {message ? <p className={styles.message} role="status">{message}</p> : null}
-          <button className={styles.submit} type="submit" disabled={busy}>
+          {!authConfigured ? <p className={styles.error} role="alert">Autentikasi cloud belum dikonfigurasi. Editor lokal tetap dapat digunakan, tetapi akun dan workspace cloud belum bisa dibuat.</p> : null}
+          <button className={styles.submit} type="submit" disabled={busy || !authConfigured}>
             {busy ? "Memproses…" : mode === "sign-in" ? "Masuk" : "Daftar"}
           </button>
         </form>
@@ -112,7 +117,7 @@ export function LoginForm() {
             {mode === "sign-in" ? "Daftar" : "Masuk"}
           </button>
         </p>
-        <Link className={styles.back} href="/dashboard">Kembali ke dashboard</Link>
+        <Link className={styles.back} href="/">Kembali ke editor lokal</Link>
       </section>
     </main>
   );
