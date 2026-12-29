@@ -173,7 +173,7 @@ describe("canonical graph persistence client", () => {
     const fetcher = vi.fn();
     const client = createGraphPersistenceClient(fetcher);
     await expect(client.createMap({
-      workspaceId: "workspace-1", graph, requestId: "bad\\nkey",
+      workspaceId: "workspace-1", graph, requestId: "bad\nkey",
     })).rejects.toMatchObject({ code: "INVALID_REQUEST_ID", status: 422 });
     expect(fetcher).not.toHaveBeenCalled();
   });
