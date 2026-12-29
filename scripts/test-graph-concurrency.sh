@@ -2,14 +2,11 @@
 set -euo pipefail
 
 DB_URL="${SUPABASE_DB_URL:-postgresql://postgres:postgres@127.0.0.1:54322/postgres}"
-ACTOR_ID="44444444-4444-4444-8444-444444444444"
-WORKSPACE_ID="bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
 RUN_SUFFIX="$(date +%s%N)"
 TMP_DIR="$(mktemp -d)"
 LOCK_MARKER="$TMP_DIR/writer-a-holds-map-lock"
 A_LOG="$TMP_DIR/writer-a.log"
 B_LOG="$TMP_DIR/writer-b.log"
-trap 'rm -rf "$TMP_DIR"' EXIT
 
 if ! command -v psql >/dev/null 2>&1; then
   echo "psql client is required for the two-session concurrency test" >&2
@@ -17,6 +14,20 @@ if ! command -v psql >/dev/null 2>&1; then
 fi
 
 export PGPASSWORD="${SUPABASE_DB_PASSWORD:-postgres}"
+
+# Use isolated fixture identities for every run. The test can be repeated
+# without colliding with stale rows left by an interrupted previous run.
+ACTOR_ID="$(psql "$DB_URL" -X -A -t -v ON_ERROR_STOP=1 -c 'select gen_random_uuid()')"
+WORKSPACE_ID="$(psql "$DB_URL" -X -A -t -v ON_ERROR_STOP=1 -c 'select gen_random_uuid()')"
+
+cleanup() {
+  psql "$DB_URL" -X -v ON_ERROR_STOP=1 >/dev/null 2>&1 <<SQL || true
+delete from mindmap.workspaces where id = '$WORKSPACE_ID';
+delete from auth.users where id = '$ACTOR_ID';
+SQL
+  rm -rf "$TMP_DIR"
+}
+trap cleanup EXIT
 
 psql "$DB_URL" -X -v ON_ERROR_STOP=1 >/dev/null <<SQL
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
