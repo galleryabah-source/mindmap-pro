@@ -10,6 +10,7 @@ if (!supabaseUrl || !anonKey || !serviceRoleKey) {
 }
 
 const admin = createClient(supabaseUrl, serviceRoleKey, {
+  db: { schema: "mindmap" },
   auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
 });
 const publicClient = createClient(supabaseUrl, anonKey, {
