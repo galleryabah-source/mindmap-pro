@@ -35,14 +35,14 @@ $$,'23505','AI_SOURCE_DOCUMENT_DUPLICATE','document extraction idempotency key c
 select lives_ok($$
   select public.reserve_ai_source_document_request(
     'cccccccc-6666-4666-8666-666666666666',
-    'document-pdf-0001', 5000000, '.pdf'
+    'document-pdf-0001', 4000000, '.pdf'
   );
-$$,'authorized editor can reserve a PDF at the five-megabyte per-file limit');
+$$,'authorized editor can reserve a PDF at the four-megabyte per-file limit');
 
 select throws_ok($$
   select public.reserve_ai_source_document_request(
     'cccccccc-6666-4666-8666-666666666666',
-    'document-pdf-too-large', 5000001, '.pdf'
+    'document-pdf-too-large', 4000001, '.pdf'
   );
 $$,'22023','INVALID_SOURCE_DOCUMENT_REQUEST','PDF larger than five megabytes is rejected');
 
