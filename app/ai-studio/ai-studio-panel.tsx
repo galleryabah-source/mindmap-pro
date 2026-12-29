@@ -8,6 +8,7 @@ import {
   type KnowledgeDraft,
 } from "@/lib/domain/ai-knowledge-draft";
 import type { CanonicalGraph } from "@/lib/domain/graph-commands";
+import { AI_EDITOR_HANDOFF_KEY, createAIEditorHandoff } from "@/lib/domain/ai-editor-handoff";
 import styles from "./ai-studio.module.css";
 
 const EXAMPLE_SOURCE = "Strategi organisasi dimulai dari tujuan yang terukur. Risiko dipantau secara berkala.";
@@ -189,6 +190,17 @@ export function AIStudioPanel() {
     }
   }
 
+  function openInEditor() {
+    if (!preview) return;
+    try {
+      const handoff = createAIEditorHandoff(preview.graph);
+      window.sessionStorage.setItem(AI_EDITOR_HANDOFF_KEY, JSON.stringify(handoff));
+      window.location.assign("/");
+    } catch {
+      setError("Draft tidak dapat diteruskan ke editor. Unduh JSON sebagai cadangan.");
+    }
+  }
+
   function acceptAndDownload() {
     if (!preview) return;
     const document = {
@@ -339,6 +351,9 @@ export function AIStudioPanel() {
       <div className={styles.actions}>
         <button className={styles.validateButton} type="button" onClick={validateDraft} disabled={!sourceText.trim() || !draftJson.trim()}>
           <ShieldCheck size={16} aria-hidden="true" /> Validasi dan pratinjau
+        </button>
+        <button className={styles.acceptButton} type="button" onClick={openInEditor} disabled={!preview}>
+          <Sparkles size={16} aria-hidden="true" /> Buka di editor
         </button>
         <button className={styles.acceptButton} type="button" onClick={acceptAndDownload} disabled={!preview}>
           <ArrowDownToLine size={16} aria-hidden="true" /> Terima dan unduh JSON
