@@ -44,6 +44,8 @@ select is(
   'second request for same email cannot claim a second active intent'
 );
 
+reset role;
+
 insert into auth.users (
   id, aud, role, email, encrypted_password, raw_user_meta_data, raw_app_meta_data,
   created_at, updated_at
