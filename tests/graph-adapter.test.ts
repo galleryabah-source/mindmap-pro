@@ -43,7 +43,7 @@ describe("canonical graph adapter", () => {
         target: "b",
         type: "smoothstep",
         label: "Related",
-        data: { relation: "cross_link" },
+        data: { relation: "cross_link", relationType: "supports", confidence: 0.87, draftId: "edge-1" },
         style: { stroke: "#123456", strokeWidth: 4, strokeDasharray: "2 3" },
       },
     ];
@@ -53,6 +53,7 @@ describe("canonical graph adapter", () => {
     expect(restored.edges[0]).toMatchObject({
       label: "Related",
       style: { stroke: "#123456", strokeWidth: 4, strokeDasharray: "2 3" },
+      data: { relation: "cross_link", relationType: "supports", confidence: 0.87, draftId: "edge-1" },
     });
   });
 
