@@ -28,6 +28,7 @@ export function toCanonicalGraph(
         type: "cross_link",
         ...(typeof edge.label === "string" ? { label: edge.label } : {}),
         ...(edge.style ? { style: edge.style as Record<string, unknown> } : {}),
+        ...(edge.data ? { data: { ...edge.data, relation: "cross_link" } } : { data: { relation: "cross_link" } }),
       });
       continue;
     }
@@ -84,7 +85,12 @@ export function fromCanonicalGraph(graph: CanonicalGraph): {
   const crossLinkEdges: Edge[] = valid.edges.map((edge) => ({
     ...edge,
     type: "smoothstep",
-    data: { relation: "cross_link" },
+    data: {
+      ...(edge.data && typeof edge.data === "object" && !Array.isArray(edge.data)
+        ? edge.data as Record<string, unknown>
+        : {}),
+      relation: "cross_link",
+    },
     style: edge.style ?? { stroke: "#9294bd", strokeWidth: 2, strokeDasharray: "5 4" },
   }));
   return { nodes, edges: [...hierarchyEdges, ...crossLinkEdges], title: valid.title };

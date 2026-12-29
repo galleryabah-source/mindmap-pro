@@ -1,11 +1,11 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { ArrowUpRight, LayoutDashboard, LayoutTemplate, Network, Plus, Settings } from "lucide-react";
+import { ArrowUpRight, BrainCircuit, LayoutDashboard, LayoutTemplate, Network, Plus, Settings } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { AccountMenu } from "./account-menu";
 import styles from "./workspace-shell.module.css";
 
-type WorkspaceSection = "dashboard" | "editor" | "templates" | "settings";
+type WorkspaceSection = "dashboard" | "editor" | "templates" | "ai-studio" | "settings";
 
 type WorkspaceShellProps = {
   children: ReactNode;
@@ -18,6 +18,7 @@ const navigation = [
   { id: "dashboard" as const, label: "Dashboard", href: "/dashboard", Icon: LayoutDashboard },
   { id: "editor" as const, label: "Mind Map Editor", href: "/", Icon: Network },
   { id: "templates" as const, label: "Template Library", href: "/templates", Icon: LayoutTemplate },
+  { id: "ai-studio" as const, label: "AI Knowledge Studio", href: "/ai-studio", Icon: BrainCircuit },
   { id: "settings" as const, label: "Pengaturan", href: "/settings", Icon: Settings },
 ];
 
