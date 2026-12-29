@@ -106,3 +106,9 @@ Document extraction is bound to the workspace selected in AI Knowledge Studio:
 - A successful extraction consumes quota even if the client disconnects before receiving the response. This conservative behavior prevents unmetered repeated processing.
 
 The extraction quota is separate from the AI generation quota. Uploading a file does not trigger inference or consume an AI generation request.
+
+## Source evidence inspector (UI-03L)
+
+The review panel displays every validated verbatim quotation grouped by topic, including page/section metadata when available and exact UTF-16 character offsets. Selecting a quotation focuses the source textarea and selects the corresponding original character range. This makes citation review traceable without transforming the source text or mutating the canonical graph.
+
+The inspector is a review aid, not an independent proof of factual correctness. Reviewers must inspect surrounding context, especially where the same sentence occurs multiple times or OCR quality is uncertain. A draft cannot be accepted until its structural and exact-quote validation has passed.
