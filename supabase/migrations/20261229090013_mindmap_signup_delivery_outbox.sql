@@ -95,6 +95,7 @@ set search_path = ''
 as $function$
 declare
   v_item mindmap_private.signup_delivery_outbox%rowtype;
+  v_auth_user_id uuid;
 begin
   if p_lease_token_hash is null or p_lease_token_hash !~ '^[0-9a-f]{64}$'
     or p_lease_seconds is null or p_lease_seconds not between 30 and 900 then
@@ -113,12 +114,13 @@ begin
   where o.signup_intent_id = i.id and o.state = 'delivery_unknown'
     and i.state = 'sending';
 
-  select * into v_item
-  from mindmap_private.signup_delivery_outbox
-  where state = 'pending' and next_attempt_at <= pg_catalog.now()
-    and attempt_count < 12
-  order by next_attempt_at, created_at
-  for update skip locked
+  select o.*, i.auth_user_id into v_item, v_auth_user_id
+  from mindmap_private.signup_delivery_outbox o
+  join mindmap_private.signup_intents i on i.id = o.signup_intent_id
+  where o.state = 'pending' and o.next_attempt_at <= pg_catalog.now()
+    and o.attempt_count < 12
+  order by o.next_attempt_at, o.created_at
+  for update of o skip locked
   limit 1;
 
   if not found then
@@ -138,7 +140,7 @@ begin
 
   return pg_catalog.jsonb_build_object(
     'kind','claimed','outbox_id',v_item.id,'intent_id',v_item.signup_intent_id,
-    'attempt',v_item.attempt_count + 1
+    'auth_user_id',v_auth_user_id,'attempt',v_item.attempt_count + 1
   );
 end;
 $function$;
