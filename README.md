@@ -53,7 +53,7 @@ npm run build
 - [Roadmap](docs/ROADMAP.md)
 - [Supabase foundation](docs/SUPABASE_FOUNDATION.md)
 - [Authentication and first workspace onboarding](docs/AUTHENTICATION_FIRST_WORKSPACE.md)
-- [Database migration](supabase/migrations/202610260001_initial_workspace_map_schema.sql)
+- [Database migration](supabase/migrations/20261229090000_mindmap_schema_foundation.sql)
 - [Map document validator](lib/domain/map-document.ts)
 - [Architecture](docs/ARCHITECTURE.md)
 - [Canonical engine contract](docs/CANONICAL_ENGINE_CONTRACT.md)
