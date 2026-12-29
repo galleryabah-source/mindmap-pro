@@ -87,6 +87,12 @@ describe("AI knowledge draft validation", () => {
     ])).toThrow(/rentang halaman/i);
   });
 
+  it("rejects citation page values when no trusted page map exists", () => {
+    const draft = validDraft();
+    (draft.topics[0].sourceReferences[0] as { page?: number }).page = 7;
+    expect(() => validateKnowledgeDraft(draft, sourceText)).toThrow(/nomor halaman/i);
+  });
+
   it("rejects fabricated or mismatched source quotations", () => {
     const draft = validDraft();
     draft.topics[0].sourceReferences[0].quote = "kutipan yang tidak ada";
