@@ -144,7 +144,7 @@ export function isSameOriginRequest(request: Pick<Request, "url" | "headers">): 
   try {
     const originUrl = new URL(origin);
     const forwardedHost = request.headers.get("x-forwarded-host")?.split(",")[0]?.trim();
-    const requestHost = forwardedHost || request.headers.get("host");
+    const requestHost = forwardedHost || request.headers.get("host") || new URL(request.url).host;
     const forwardedProto = request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim();
     const requestProto = forwardedProto
       ? `${forwardedProto.replace(/:$/, "")}:`
