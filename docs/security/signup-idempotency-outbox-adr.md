@@ -1,6 +1,6 @@
 # ADR: Idempotent Signup and Durable Confirmation Delivery
 
-- Status: Intent ledger and atomic Auth binding validated on isolated branch; transactional outbox schema/RPC groundwork added, with new pgTAP validation pending; worker runtime, signup route, and provider implementation pending
+- Status: Intent ledger, Auth binding, outbox, and RPC groundwork implemented on the isolated branch. CI run #1317 passed test file 013 but the database job failed in tests 014/015; those test defects have been corrected and exact-head CI is rerunning. The trusted Admin lifecycle test now runs after migrations and claims an intent before Auth creation. Worker runtime, trusted proxy adapter, signup route, and provider implementation remain pending.
 - Scope: MindMap Pro signup orchestration on the isolated security branch
 - Related: `signup-email-delivery-contract.md`, trusted Supabase Admin lifecycle
 
@@ -88,7 +88,7 @@ A resend is a new, explicitly rate-limited delivery intent linked to the same Au
 9. Retry definitive retryable failures with bounded exponential backoff and jitter. Stop at a configured maximum and move to manual review or a terminal failure state.
 10. Reconcile expired leases and ambiguous provider outcomes before any resend that could duplicate mail.
 
-The Auth Admin API and database do not share an application-level distributed transaction. Identity creation must therefore be recoverable: never blindly create another user. The current implementation is a MindMap-only Auth trigger that binds an opaque signup intent UUID and matching server-generated email HMAC digest to the Auth user inside the same PostgreSQL transaction as the Auth insert. See `signup-auth-intent-atomic-binding.md` and migration `20261229090012_mindmap_signup_intent_binding.sql`. The intent ledger and trigger passed isolated CI migration/pgTAP validation, including binding and rollback assertions. Production adoption still requires the server signup route and durable outbox/delivery implementation. If ownership cannot be proven by a durable binding, stop for manual review rather than guessing.
+The Auth Admin API and database do not share an application-level distributed transaction. Identity creation must therefore be recoverable: never blindly create another user. The current branch implements a MindMap-only Auth trigger that binds an opaque signup intent UUID and matching server-generated email HMAC digest to the Auth user inside the same PostgreSQL transaction as the Auth insert. See `signup-auth-intent-atomic-binding.md` and migration `20261229090012_mindmap_signup_intent_binding.sql`. Test file 013 passed in CI run #1317, but that run's full database job failed later in outbox/recovery tests; therefore the overall migration suite is not yet green. The trusted Admin lifecycle test was previously executed before migrations and did not exercise this trigger; CI has been reordered so the test claims an intent and runs after migrations. Production adoption still requires the server signup route and durable outbox/delivery implementation. If ownership cannot be proven by a durable binding, stop for manual review rather than guessing.
 
 ## Failure matrix
 
@@ -136,7 +136,7 @@ The Auth Admin API and database do not share an application-level distributed tr
 
 ## Current disposition
 
-This ADR records a design contract and request-side orchestration interface only. It does not add signup-intent/outbox migrations, activate signup routes, configure an email provider, or authorize production changes. PR #81 remains Draft/HOLD until the remaining decisions and acceptance gates are completed.
+This ADR records the design contract and isolated-branch implementation checkpoints. Signup-intent/outbox migrations and service-role RPCs exist on the security branch only; they have not been applied to hosted Supabase. No signup route is activated, no email provider is configured, and no production change is authorized. PR #81 remains Draft/HOLD until the complete exact-head CI and remaining acceptance gates pass.
 
 
 ## Outbox implementation checkpoint
