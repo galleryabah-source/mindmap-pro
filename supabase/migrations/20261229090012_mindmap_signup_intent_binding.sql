@@ -30,6 +30,8 @@ create index if not exists signup_intents_expiry_idx
   where state = 'reserved';
 
 alter table mindmap_private.signup_intents enable row level security;
+revoke all on schema mindmap_private from public, anon, authenticated;
+grant usage on schema mindmap_private to service_role;
 revoke all on mindmap_private.signup_intents from public, anon, authenticated, service_role;
 
 create or replace function mindmap_private.claim_signup_intent(
