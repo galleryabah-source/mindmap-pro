@@ -39,12 +39,12 @@ select lives_ok($$
   );
 $$,'second daily request is allowed');
 
-select throws_ok($
+select throws_ok($$
   select public.reserve_ai_generation_request(
     'cccccccc-3333-4333-8333-333333333333',
     'ai-quota-request-0003', 1
   );
-$,'P0001','AI_QUOTA_EXCEEDED','third daily request is blocked atomically');
+$$,'P0001','AI_QUOTA_EXCEEDED','third daily request is blocked atomically');
 
 select lives_ok($$
   select public.complete_ai_generation_request(
