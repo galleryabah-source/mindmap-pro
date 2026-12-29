@@ -57,9 +57,9 @@ jobs:
           HOSTNAME: 127.0.0.1
         run: |
           port=$((40000 + GITHUB_RUN_ID % 10000))
-          base_url="http://127.0.0.1:$port"
+          base_url="http://localhost:$port"
           echo "MINDMAP_BASE_URL=$base_url" >> "$GITHUB_ENV"
-          node ./node_modules/next/dist/bin/next start --hostname 127.0.0.1 --port "$port" > /tmp/mindmap-next.log 2>&1 &
+          node ./node_modules/next/dist/bin/next start --hostname 0.0.0.0 --port "$port" > /tmp/mindmap-next.log 2>&1 &
           server_pid=$!
           echo "$server_pid" > /tmp/mindmap-next.pid
           for attempt in $(seq 1 120); do
