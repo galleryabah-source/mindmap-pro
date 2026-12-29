@@ -178,6 +178,7 @@ export async function processSignupConfirmationBatch(
         result.outcomeRecordingFailed += 1;
         // Stop after an uncertain persistence failure; do not claim more work
         // in the same invocation while the previous lease remains unresolved.
+        result.stoppedBecause = "outcome_recording_failed";
         return result;
     }
   }
