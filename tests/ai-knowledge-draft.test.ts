@@ -52,6 +52,12 @@ describe("AI knowledge draft validation", () => {
       source: "topic:goals",
       target: "topic:metrics",
       type: "cross_link",
+      data: {
+        relation: "cross_link",
+        draftId: "goal-metric",
+        relationType: "supports",
+        confidence: 0.91,
+      },
     });
   });
 
