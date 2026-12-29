@@ -4,14 +4,14 @@ MindMap Pro is a web-first visual knowledge workspace designed to grow into Andr
 
 ## Current implementation milestone
 
-The first web application foundation introduces a responsive mind-map editor shell with node selection, topic creation, connections, rename, deletion of non-root nodes, undo/redo, local draft persistence, validated JSON import/export and map-document validation tests. This is an early client-side vertical slice; authentication, server persistence, AI workflows, template engine and native platform packages are not yet implemented.
+The current web foundation includes the responsive mind-map editor, canonical graph commands, undo/redo, local draft recovery, Supabase SSR Auth and session-refresh integration, sign-up/sign-in routes, authenticated workspace creation, graph persistence RPC/API contracts, AI Knowledge Studio and document ingestion. Hosted authentication and cloud persistence still require a dedicated MindMap Pro Supabase project, verified environment configuration and browser UAT.
 
 ## Technology
 
 - Next.js App Router, React and TypeScript
 - `@xyflow/react` for interactive graph rendering
 - Node.js 22 in CI
-- Supabase PostgreSQL schema and SSR client foundation added; no project is linked and cloud persistence is not enabled yet
+- Supabase PostgreSQL schema, SSR Auth clients, session proxy, authenticated workspace API and graph persistence contracts; hosted Supabase project configuration remains a release prerequisite
 - Capacitor Android and Tauri Windows packaging planned after shared API/domain contracts stabilize
 
 ## Requirements
@@ -39,7 +39,7 @@ npm run build
 
 ## Security and data notes
 
-- Current editor draft persistence is browser-local and device-specific. It is not cloud sync or a backup.
+- Editor draft persistence is browser-local and device-specific. It is not cloud sync or a backup. Sign-in enables authenticated workspace features only after the dedicated Supabase project is configured.
 - Do not place Supabase service-role keys, database URLs or other privileged secrets in client code.
 - The initial schema migration is in `supabase/migrations/`; apply it only to a dedicated MindMap Pro project after verifying its project ref.
 - Server persistence must use authenticated, server-enforced workspace authorization and versioned migrations.
@@ -52,6 +52,7 @@ npm run build
 - [Multi-platform delivery strategy](docs/MULTI_PLATFORM_DELIVERY.md)
 - [Roadmap](docs/ROADMAP.md)
 - [Supabase foundation](docs/SUPABASE_FOUNDATION.md)
+- [Authentication and first workspace onboarding](docs/AUTHENTICATION_FIRST_WORKSPACE.md)
 - [Database migration](supabase/migrations/202610260001_initial_workspace_map_schema.sql)
 - [Map document validator](lib/domain/map-document.ts)
 - [Architecture](docs/ARCHITECTURE.md)

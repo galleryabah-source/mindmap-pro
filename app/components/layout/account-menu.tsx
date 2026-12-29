@@ -35,6 +35,7 @@ export function AccountMenu({ email }: AccountMenuProps) {
     return (
       <div className={styles.accountArea}>
         <Link className={styles.signIn} href="/login">Masuk</Link>
+        <Link className={styles.signIn} href="/register">Daftar</Link>
         <span className={styles.localLabel}>Mode lokal</span>
       </div>
     );
