@@ -192,13 +192,13 @@ describe("trusted signup adapters", () => {
     expect(createUser).not.toHaveBeenCalled();
   });
 
-  it("rejects missing trusted proxy identity and missing intent HMAC configuration", () => {
+  it("rejects missing trusted proxy identity and missing intent HMAC configuration", async () => {
     expect(() => createTrustedSignupDependencies(" ")).toThrow(
       "Trusted signup client identity is unavailable.",
     );
     delete process.env.SIGNUP_INTENT_HMAC_SECRET;
     expect(() => createTrustedSignupDependencies("trusted-proxy-fingerprint")).not.toThrow();
-    expect(() =>
+    await expect(
       createTrustedSignupDependencies("trusted-proxy-fingerprint").claimSignupIntent({
         normalizedEmail: "person@example.com",
         requestId: "request-12345678",
