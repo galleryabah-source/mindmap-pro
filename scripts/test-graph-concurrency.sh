@@ -22,10 +22,10 @@ psql "$DB_URL" -X -v ON_ERROR_STOP=1 >/dev/null <<SQL
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 values ('$ACTOR_ID','authenticated','authenticated','concurrency-test@example.test','',now(),now());
 
-insert into public.workspaces (id,name,slug,created_by)
+insert into mindmap.workspaces (id,name,slug,created_by)
 values ('$WORKSPACE_ID','Concurrency Test Workspace','concurrency-test-$RUN_SUFFIX','$ACTOR_ID');
 
-insert into public.workspace_members (workspace_id,user_id,role)
+insert into mindmap.workspace_members (workspace_id,user_id,role)
 values ('$WORKSPACE_ID','$ACTOR_ID','owner');
 SQL
 
@@ -33,7 +33,7 @@ MAP_ID="$(
   psql "$DB_URL" -X -A -t -v ON_ERROR_STOP=1 <<SQL | tail -n 1
 set role authenticated;
 select set_config('request.jwt.claim.sub','$ACTOR_ID',false);
-select public.create_map(
+select mindmap.create_map(
   '$WORKSPACE_ID',
   'Concurrent save race',
   '{"version":1,"title":"Initial","nodes":[{"id":"root","parentId":null,"position":{"x":0,"y":0},"data":{"label":"Root"}}],"edges":[]}'::jsonb,
@@ -54,7 +54,7 @@ fi
 begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub','$ACTOR_ID',true);
-select public.save_map_snapshot(
+select mindmap.save_map_snapshot(
   '$MAP_ID', 1,
   '{"version":1,"title":"Writer A","nodes":[{"id":"root","parentId":null,"position":{"x":10,"y":10},"data":{"label":"Root A"}}],"edges":[]}'::jsonb,
   'concurrency writer A',
@@ -91,7 +91,7 @@ if psql "$DB_URL" -X -v ON_ERROR_STOP=1 >"$B_LOG" 2>&1 <<SQL
 begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub','$ACTOR_ID',true);
-select public.save_map_snapshot(
+select mindmap.save_map_snapshot(
   '$MAP_ID', 1,
   '{"version":1,"title":"Writer B","nodes":[{"id":"root","parentId":null,"position":{"x":20,"y":20},"data":{"label":"Root B"}}],"edges":[]}'::jsonb,
   'concurrency writer B',
@@ -122,10 +122,10 @@ wait "$A_PID" || {
 RESULT="$(
   psql "$DB_URL" -X -A -t -v ON_ERROR_STOP=1 -c "
     select revision::text || ':' ||
-      (select count(*)::text from public.map_revisions where map_id='$MAP_ID') || ':' ||
-      (select count(*)::text from public.audit_events
+      (select count(*)::text from mindmap.map_revisions where map_id='$MAP_ID') || ':' ||
+      (select count(*)::text from mindmap.audit_events
        where resource_id='$MAP_ID' and action='map.snapshot_saved')
-    from public.maps where id='$MAP_ID';
+    from mindmap.maps where id='$MAP_ID';
   "
 )"
 
