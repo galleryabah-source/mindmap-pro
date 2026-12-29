@@ -1,14 +1,14 @@
 # ADR: Idempotent Signup and Durable Confirmation Delivery
 
-- Status: Proposed — implementation blocked on provider and trusted-proxy decisions
+- Status: Proposed — database adapter and provider implementation pending
 - Scope: MindMap Pro signup orchestration on the isolated security branch
 - Related: `signup-email-delivery-contract.md`, trusted Supabase Admin lifecycle
 
 ## Context
 
-The verified Supabase Auth Admin lifecycle can create an unconfirmed user, generate a magic link for that existing identity, and verify the resulting token. The current orchestration still has a reliability gap: throttling is not idempotency, and recording delivery only after sending leaves an ambiguous failure window if the provider accepts a message but the database write fails.
+The verified Supabase Auth Admin lifecycle can create an unconfirmed user, generate a magic link for that existing identity, and verify the resulting token. Throttling is not idempotency, and sending email before recording its outcome leaves an ambiguous failure window if a provider accepts a message but the database acknowledgement fails.
 
-The signup endpoint must not be enabled until the request ledger, durable delivery outbox, provider contract, and trusted network identity source are implemented and tested.
+The request-side service now claims a signup intent, ensures/reconciles a trusted Auth identity, and invokes an atomic adapter contract to persist the identity association and enqueue delivery. It no longer generates confirmation links or sends email. Concrete durable adapters and a separate worker remain outstanding.
 
 ## Invariants
 
@@ -27,15 +27,15 @@ The signup endpoint must not be enabled until the request ledger, durable delive
 
 ### Signup intent
 
-Store a durable request record with:
-- opaque request ID;
-- HMAC digest of the normalized email (never plaintext email in the idempotency index);
+Store:
+- opaque request/intent ID;
+- HMAC digest of normalized email (never plaintext email in the idempotency index);
 - optional Auth user ID once identity creation succeeds;
 - state, attempt count, lease owner/token, lease expiry, retry-after timestamp;
-- created/updated timestamps and a bounded expiry;
+- created/updated timestamps and bounded expiry;
 - non-sensitive failure category and correlation ID.
 
-Uniqueness should be enforced on the email digest for the active idempotency window. The exact retention and uniqueness mechanism must be validated against concurrent requests before migration design is finalized.
+Enforce uniqueness for the active idempotency window with a database constraint/claim function. The precise retention and uniqueness mechanism must be proven under concurrent requests before production.
 
 ### Delivery outbox
 
@@ -47,7 +47,7 @@ Store:
 - provider message ID and sanitized outcome metadata when available;
 - timestamps and bounded retention.
 
-Do not store rendered confirmation URLs, token hashes, passwords, or provider secrets. Generate the confirmation link immediately before delivery from the Auth Admin API and keep it transient in process memory only.
+Do not store rendered confirmation URLs, token hashes, passwords, or provider secrets. Generate the confirmation link immediately before delivery from the Auth Admin API and keep it transient in worker memory only.
 
 ## State machine
 
@@ -59,36 +59,36 @@ reserved
   -> sent
   -> confirmed
 
-reserved / identity_created / delivery_pending
-  -> failed_permanent
-
 sending
-  -> delivery_pending   (retryable failure or expired lease)
-  -> sent                (provider confirms acceptance)
-  -> delivery_unknown    (provider outcome ambiguous and no idempotency guarantee)
+  -> delivery_pending   (definitive retryable rejection)
+  -> failed_permanent   (definitive permanent rejection)
+  -> delivery_unknown   (ambiguous provider outcome)
 
 delivery_unknown
   -> sent                (provider reconciliation confirms acceptance)
   -> delivery_pending    (safe retry established)
   -> manual_review       (cannot safely determine outcome)
+
+Any non-terminal state
+  -> manual_review       (ownership or recovery cannot be proven)
 ```
 
-A resend is a new, explicitly rate-limited delivery intent linked to the same Auth user, not a new identity creation.
+A resend is a new, explicitly rate-limited delivery intent linked to the same Auth user, not a new identity creation. The pure transition contract in `lib/server/signup-state-machine.ts` and its unit tests define allowed state transitions; they do not implement persistence or locking.
 
-## Executable transition contract (pure code only)\n\n`lib/server/signup-state-machine.ts` now encodes the allowed lifecycle transitions as a pure function, with unit coverage in `tests/signup-state-machine.test.ts`. The tests explicitly prevent automatic resend after a lease timeout, require reconciliation of ambiguous provider outcomes, reject invalid transitions, and route exhausted retries or inconclusive reconciliation to manual review. This is a deterministic domain contract only: it performs no persistence, locking, worker scheduling, provider calls, or atomic compare-and-set. Production use still requires database-backed transactional enforcement and integration tests.\n\n## Transaction and worker boundaries
+## Transaction and worker boundaries
 
 1. Normalize and validate input without trusting client-supplied authorization metadata.
-2. Reserve rate-limit buckets and claim/create the signup intent atomically.
+2. Reserve rate-limit buckets and claim/create the signup intent. The concrete adapter must make the intent claim atomic.
 3. If the same active intent exists, return the same generic accepted response; do not create another Auth identity.
-4. Create the unconfirmed Auth identity with trusted server-side app metadata. Persist the returned Auth user ID and transition the intent.
-5. Enqueue a delivery outbox row transactionally with the transition to `delivery_pending`.
-6. A worker claims an outbox row using a bounded lease and increments the attempt count atomically.
+4. Ensure the unconfirmed Auth identity with trusted server-side app metadata. On retry, reconcile an existing identity before attempting creation.
+5. Persist the Auth user ID, advance the intent, and insert one delivery outbox row in a single database transaction, validating the intent lease token.
+6. A worker claims an outbox row using a bounded lease and increments attempt count atomically.
 7. The worker generates a fresh confirmation link for the existing Auth identity and sends it using the provider idempotency key.
-8. Persist the provider outcome and transition to `sent` only after a definitive provider acceptance response.
-9. Retry retryable failures with bounded exponential backoff and jitter. Stop at a configured maximum and move to `manual_review` or a terminal failure state.
+8. Persist provider outcome and transition to `sent` only after definitive provider acceptance.
+9. Retry definitive retryable failures with bounded exponential backoff and jitter. Stop at a configured maximum and move to manual review or a terminal failure state.
 10. Reconcile expired leases and ambiguous provider outcomes before any resend that could duplicate mail.
 
-The Auth Admin API and the database cannot participate in one distributed transaction. Therefore identity creation must be recoverable: on retry, first reconcile the existing signup intent and Auth user ID; never blindly create another user. If the Auth call succeeded but the process died before saving the ID, use a safe Admin lookup by normalized email and verify the trusted app metadata before adopting the identity. If that reconciliation cannot prove ownership, stop for manual review rather than guessing.
+The Auth Admin API and database cannot participate in one distributed transaction. Identity creation must therefore be recoverable: reconcile the existing signup intent and Auth user ID first; never blindly create another user. If the Auth call succeeded but the process died before saving the ID, use a safe Admin lookup by normalized email and verify trusted app metadata before adopting the identity. If reconciliation cannot prove ownership, stop for manual review rather than guessing.
 
 ## Failure matrix
 
@@ -106,10 +106,10 @@ The Auth Admin API and the database cannot participate in one distributed transa
 
 ## Security and operational controls
 
-- Use separate database roles: only server-side service role can execute claim/transition functions; browser roles receive no direct access to ledger or outbox.
+- Only server-side service role can execute claim/transition functions; browser roles receive no direct access to ledger or outbox.
 - RLS enabled and direct table privileges revoked from anon/authenticated.
-- Use SECURITY DEFINER functions only with fixed empty search_path, explicit schema qualification, narrow grants, and pgTAP coverage.
-- Keep HMAC secret server-only, at least 32 bytes, with documented rotation strategy and key-version support before production.
+- SECURITY DEFINER functions require fixed empty search_path, explicit schema qualification, narrow grants, and pgTAP coverage.
+- HMAC secret remains server-only, at least 32 bytes, with documented rotation and key-version support before production.
 - Derive network identity only from a deployment-configured trusted proxy adapter. Never trust arbitrary `x-forwarded-for` or other browser-controlled headers.
 - Log correlation IDs and state transitions, not email addresses, credentials, confirmation URLs, or tokens.
 - Add metrics for queue age, retry count, ambiguous outcomes, provider acceptance, confirmation conversion, and dead-letter/manual-review volume.
@@ -121,7 +121,7 @@ The Auth Admin API and the database cannot participate in one distributed transa
 2. Define the trusted reverse-proxy adapter and deployment topology for client network identity.
 3. Approve retention, idempotency window, maximum attempts, backoff schedule, and manual-review handling.
 4. Confirm whether an existing Auth identity with trusted MindMap metadata may be adopted during crash recovery.
-5. Generate the migration skeleton with the Supabase CLI, then implement and test only in isolated local/CI Supabase first.
+5. Generate the migration skeleton with Supabase CLI, then implement and test only in isolated local/CI Supabase first.
 
 ## Acceptance gates
 
@@ -136,4 +136,4 @@ The Auth Admin API and the database cannot participate in one distributed transa
 
 ## Current disposition
 
-This ADR records a design contract only. It does not add migrations, activate signup routes, configure an email provider, or authorize production changes. PR #81 remains Draft/HOLD until the remaining decisions and acceptance gates are completed.
+This ADR records a design contract and request-side orchestration interface only. It does not add signup-intent/outbox migrations, activate signup routes, configure an email provider, or authorize production changes. PR #81 remains Draft/HOLD until the remaining decisions and acceptance gates are completed.
