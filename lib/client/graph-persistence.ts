@@ -1,4 +1,4 @@
-import type { CanonicalGraph } from "@/lib/domain/graph-commands";
+import { assertCanonicalGraph, type CanonicalGraph } from "@/lib/domain/graph-commands";
 
 export type CloudMapSummary = {
   id: string;
@@ -202,7 +202,7 @@ export function createGraphPersistenceClient(fetcher: FetchLike = fetch) {
           message: "Dokumen mind map dari server tidak valid.",
         });
       }
-      return { ...parseSummary(data), graph: data.graph as unknown as CanonicalGraph };
+      return { ...parseSummary(data), graph: parseGraph(data.graph) };
     },
 
     async createMap(input: {
@@ -246,6 +246,18 @@ export function createGraphPersistenceClient(fetcher: FetchLike = fetch) {
   };
 }
 
+function parseGraph(value: unknown): CanonicalGraph {
+  try {
+    return assertCanonicalGraph(value as CanonicalGraph);
+  } catch {
+    throw new GraphPersistenceError({
+      status: 502,
+      code: "INVALID_PERSISTENCE_RESPONSE",
+      message: "Snapshot canonical dari server tidak lolos validasi.",
+    });
+  }
+}
+
 function parseMutationResult(value: unknown, expectedMapId?: string): RpcMutationResult {
   if (!isRecord(value)) {
     throw new GraphPersistenceError({
@@ -273,6 +285,6 @@ function parseMutationResult(value: unknown, expectedMapId?: string): RpcMutatio
     map_id: mapId,
     revision: positiveInteger(value.revision, "revision"),
     schema_version: positiveInteger(value.schema_version, "schema_version"),
-    graph: value.graph as unknown as CanonicalGraph,
+    graph: parseGraph(value.graph),
   };
 }
