@@ -268,7 +268,10 @@ begin
 
   v_next := case p_resolution
     when 'accepted' then 'sent'
-    when 'not_accepted' then 'pending'
+    when 'not_accepted' then case
+      when v_item.attempt_count >= 12 then 'manual_review'
+      else 'pending'
+    end
     else 'manual_review'
   end;
 
