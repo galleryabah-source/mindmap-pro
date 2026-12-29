@@ -121,7 +121,7 @@ export async function extractScannedPdfInBrowser(
         logger: (message: { status?: string; progress?: number }) => {
           onProgress?.({
             page: 0,
-            totalPages: pdfTaskRef.current ? pdfTaskRef.current.promise.then((document) => document.numPages) as unknown as number : 0,
+            totalPages: pdfDocument.numPages,
             status: message.status ?? "Menyiapkan OCR",
             progress: typeof message.progress === "number" ? message.progress : 0,
           });
