@@ -1,7 +1,14 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(53);
+select plan(59);
+
+select ok(to_regnamespace('mindmap') is not null, 'MindMap Pro schema exists');
+select ok(to_regnamespace('mindmap_private') is not null, 'private helper schema exists');
+select ok(to_regclass('public.workspaces') is null, 'MindMap Pro does not create objects in the shared public schema');
+select ok(has_schema_privilege('authenticated', 'mindmap', 'USAGE'), 'authenticated role can access the exposed MindMap schema');
+select ok(not has_schema_privilege('anon', 'mindmap', 'USAGE'), 'anonymous role cannot access the MindMap schema');
+select ok(not has_schema_privilege('authenticated', 'mindmap_private', 'USAGE'), 'private helper schema is not exposed to authenticated clients');
 
 select has_table('mindmap', 'workspaces', 'workspaces table exists');
 select has_table('mindmap', 'workspace_members', 'workspace_members table exists');
