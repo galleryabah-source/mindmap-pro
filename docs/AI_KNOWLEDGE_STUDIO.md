@@ -89,7 +89,7 @@ Supported formats and limits:
 - Original line endings and decoded text are retained.
 
 **Native-text PDF** (`.pdf`):
-- Parser dependency is pinned to `pdfjs-dist@6.5.438` and recorded in `package-lock.json`.
+- Parser dependency is pinned to `pdfjs-dist@6.5.438` and recorded in `package-lock.json`. The application Node.js engine minimum is `>=22.13.0`, matching the parser runtime requirement.
 - Maximum file size: 4,000,000 bytes; maximum 100 pages; maximum extracted text: 200,000 UTF-16 code units; parser deadline: 15 seconds.
 - MIME type must be `application/pdf`, and a PDF header must be present in the first 1,024 bytes.
 - PDF.js is used only through its Node display API to extract page text. Evaluation support is disabled, XFA is disabled, and parsing stops at errors. The application does not render the document, execute document actions, follow embedded links, or extract embedded files.
