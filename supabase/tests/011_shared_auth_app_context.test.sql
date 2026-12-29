@@ -17,10 +17,10 @@ select ok(not has_function_privilege('authenticated', 'public.handle_new_user()'
 -- Trusted app_metadata is written only by the server-side Admin API.
 -- A MindMap identity must carry a valid, unexpired server-reserved intent.
 insert into mindmap_private.signup_intents (
-  id, email_digest, request_key_digest, lease_token_hash, state, expires_at
+  id, email_digest, request_key_digest, lease_token_hash, lease_expires_at, state, expires_at
 ) values (
   '10000000-0000-4000-8000-000000000011',
-  repeat('1',64), repeat('2',64), repeat('3',64), 'reserved', now() + interval '30 minutes'
+  repeat('1',64), repeat('2',64), repeat('3',64), now() + interval '5 minutes', 'reserved', now() + interval '30 minutes'
 );
 
 insert into auth.users (id, aud, role, email, encrypted_password, raw_user_meta_data, raw_app_meta_data, created_at, updated_at)
