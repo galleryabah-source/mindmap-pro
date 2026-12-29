@@ -94,6 +94,14 @@ export async function POST(request: NextRequest) {
     return json({ error: "REQUEST_TOO_LARGE" }, 413);
   }
 
+  let clientFingerprint: string;
+  try {
+    clientFingerprint = getCloudflareTrustedClientFingerprint(request);
+  } catch {
+    return json({ error: "REQUEST_REJECTED" }, 403);
+  }
+
+
   let rawBody: string;
   try {
     rawBody = await readBoundedBody(request);
@@ -114,13 +122,6 @@ export async function POST(request: NextRequest) {
   const parsed = parseSignupInput(payload);
   if (!parsed.ok) {
     return json({ error: "INVALID_SIGNUP_INPUT" }, 400);
-  }
-
-  let clientFingerprint: string;
-  try {
-    clientFingerprint = getCloudflareTrustedClientFingerprint(request);
-  } catch {
-    return json({ error: "REQUEST_REJECTED" }, 403);
   }
 
   try {
