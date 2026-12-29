@@ -10,6 +10,7 @@ function makeDependencies(
       kind: "claimed",
       intentId: "intent-123",
       leaseToken: "lease-secret",
+      emailDigest: "a".repeat(64),
     }),
     ensureUnconfirmedUser: vi.fn().mockResolvedValue({
       user: { id: "user-123", email: "person@example.com" },
@@ -48,7 +49,11 @@ describe("runTrustedSignup", () => {
     expect(deps.ensureUnconfirmedUser).toHaveBeenCalledWith({
       email: "person@example.com",
       password: input.password,
-      appMetadata: { app_context: "mindmap-pro" },
+      appMetadata: {
+        app_context: "mindmap-pro",
+        mindmap_signup_intent_id: "intent-123",
+        mindmap_signup_email_digest: "a".repeat(64),
+      },
     });
     expect(deps.completeIntentAndEnqueueDelivery).toHaveBeenCalledWith({
       intentId: "intent-123",
