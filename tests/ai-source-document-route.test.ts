@@ -180,7 +180,7 @@ describe("AI source document route", () => {
     const pdf = await POST(uploadRequest(
       new File(["%PDF-1.7"], "document.pdf", { type: "application/pdf" }),
     ));
-    expect(pdf.status).toBe(415);
+    expect(pdf.status).toBe(422);
     expect(supabase.rpc).not.toHaveBeenCalled();
   });
 
@@ -200,7 +200,7 @@ describe("AI source document route", () => {
 
   it("bounds streamed multipart bodies even when Content-Length is absent", async () => {
     const boundary = "safe-boundary";
-    const oversized = new Uint8Array(1_100_000).fill(65);
+    const oversized = new Uint8Array(4_100_000).fill(65);
     const request = new Request("https://mindmap.example/api/ai/source-document", {
       method: "POST",
       headers: {
@@ -220,7 +220,7 @@ describe("AI source document route", () => {
       headers: {
         Origin: "https://mindmap.example",
         "Content-Type": "multipart/form-data; boundary=abc",
-        "Content-Length": "2000000",
+        "Content-Length": "5000000",
         "Idempotency-Key": "document-upload-0004",
       },
       body: "--abc--",
