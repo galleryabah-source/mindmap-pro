@@ -32,7 +32,9 @@ describe("GET /auth/callback", () => {
     );
 
     const response = await GET(request);
-    const location = new URL(response.headers.get("location")!);
+    const locationHeader = response.headers.get("location");
+    expect(locationHeader).not.toBeNull();
+    const location = new URL(locationHeader ?? "");
 
     expect(mocks.verifyOtp).toHaveBeenCalledWith({
       token_hash: "one-time-secret",
@@ -49,7 +51,9 @@ describe("GET /auth/callback", () => {
     );
 
     const response = await GET(request);
-    const location = new URL(response.headers.get("location")!);
+    const locationHeader = response.headers.get("location");
+    expect(locationHeader).not.toBeNull();
+    const location = new URL(locationHeader ?? "");
 
     expect(mocks.verifyOtp).not.toHaveBeenCalled();
     expect(location.pathname).toBe("/login");
@@ -63,7 +67,9 @@ describe("GET /auth/callback", () => {
     );
 
     const response = await GET(request);
-    const location = new URL(response.headers.get("location")!);
+    const locationHeader = response.headers.get("location");
+    expect(locationHeader).not.toBeNull();
+    const location = new URL(locationHeader ?? "");
 
     expect(mocks.exchangeCodeForSession).toHaveBeenCalledWith("pkce-code");
     expect(location.pathname).toBe("/dashboard");
@@ -77,7 +83,9 @@ describe("GET /auth/callback", () => {
     );
 
     const response = await GET(request);
-    const location = new URL(response.headers.get("location")!);
+    const locationHeader = response.headers.get("location");
+    expect(locationHeader).not.toBeNull();
+    const location = new URL(locationHeader ?? "");
 
     expect(location.origin).toBe("https://mindmap.example");
     expect(location.pathname).toBe("/login");
