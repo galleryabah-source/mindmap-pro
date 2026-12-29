@@ -76,7 +76,7 @@ export async function extractScannedPdfInBrowser(
     );
   }
 
-  let pdf: Awaited<ReturnType<typeof import("pdfjs-dist/legacy/build/pdf.mjs").getDocument>["promise"]> | null = null;
+  const pdfRef: { current: Awaited<ReturnType<typeof import("pdfjs-dist/legacy/build/pdf.mjs").getDocument>["promise"]> | null } = { current: null };
   const workerRef: { current: Awaited<ReturnType<typeof import("tesseract.js").createWorker>> | null } = { current: null };
   let timeoutHandle: ReturnType<typeof setTimeout> | undefined;
   let timedOut = false;
@@ -99,14 +99,14 @@ export async function extractScannedPdfInBrowser(
         import.meta.url,
       ).toString();
 
-      pdf = await pdfjs.getDocument({
+      const pdfDocument = await pdfjs.getDocument({
         data: await file.arrayBuffer(),
-        isEvalSupported: false,
         enableXfa: false,
         stopAtErrors: true,
       }).promise;
+      pdfRef.current = pdfDocument;
 
-      if (pdf.numPages < 1 || pdf.numPages > AI_PDF_OCR_LIMITS.maxPages) {
+      if (pdfDocument.numPages < 1 || pdf.numPages > AI_PDF_OCR_LIMITS.maxPages) {
         throw new BrowserPdfOcrError(
           "OCR lokal dibatasi maksimal 5 halaman per dokumen. Pisahkan PDF menjadi beberapa bagian.",
           "OCR_PAGE_LIMIT",
@@ -123,7 +123,7 @@ export async function extractScannedPdfInBrowser(
         logger: (message: { status?: string; progress?: number }) => {
           onProgress?.({
             page: 0,
-            totalPages: pdf?.numPages ?? 0,
+            totalPages: pdfRef.current?.numPages ?? 0,
             status: message.status ?? "Menyiapkan OCR",
             progress: typeof message.progress === "number" ? message.progress : 0,
           });
@@ -153,7 +153,7 @@ export async function extractScannedPdfInBrowser(
           progress: (pageNumber - 1) / pdf.numPages,
         });
 
-        const page = await pdf.getPage(pageNumber);
+        const page = await pdfDocument.getPage(pageNumber);
         const baseViewport = page.getViewport({ scale: 1 });
         const scale = Math.min(
           1.5,
@@ -171,6 +171,7 @@ export async function extractScannedPdfInBrowser(
 
         try {
           await page.render({
+            canvas,
             canvasContext: context,
             viewport,
           }).promise;
@@ -262,9 +263,9 @@ export async function extractScannedPdfInBrowser(
     } else if (workerRef.current) {
       await workerRef.current.terminate();
     }
-    if (pdf) {
+    if (pdfRef.current) {
       try {
-        await pdf.destroy();
+        await pdfRef.current.destroy();
       } catch {
         // PDF cleanup errors do not replace the extraction result.
       }
