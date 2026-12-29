@@ -163,6 +163,34 @@ export function createGraphPersistenceClient(fetcher: FetchLike = fetch) {
   }
 
   return {
+    async listRevisions(mapId: string, limit = 20): Promise<Array<{ revision: number; schema_version: number; created_at: string; created_by: string | null; note: string | null }>> {
+      const data = await get<unknown>(`/api/maps/${encodeURIComponent(mapId)}/revisions?limit=${limit}`);
+      if (!Array.isArray(data)) {
+        throw new GraphPersistenceError({
+          status: 502,
+          code: "INVALID_PERSISTENCE_RESPONSE",
+          message: "Riwayat revisi dari server tidak valid.",
+        });
+      }
+      return data.map((item) => {
+        if (!isRecord(item) || !Number.isSafeInteger(item.revision) || (item.revision as number) < 1
+          || !Number.isSafeInteger(item.schema_version) || typeof item.created_at !== "string") {
+          throw new GraphPersistenceError({
+            status: 502,
+            code: "INVALID_PERSISTENCE_RESPONSE",
+            message: "Metadata revisi dari server tidak valid.",
+          });
+        }
+        return {
+          revision: item.revision as number,
+          schema_version: item.schema_version as number,
+          created_at: item.created_at,
+          created_by: typeof item.created_by === "string" ? item.created_by : null,
+          note: typeof item.note === "string" ? item.note : null,
+        };
+      });
+    },
+
     async listMaps(workspaceId: string): Promise<CloudMapSummary[]> {
       const data = await get<unknown>(`/api/maps?workspaceId=${encodeURIComponent(workspaceId)}`);
       if (!Array.isArray(data)) {
