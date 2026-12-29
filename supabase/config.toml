@@ -1,5 +1,5 @@
 # Supabase CLI project configuration.
-# Link this directory only to a dedicated MindMap Pro Supabase project.
+# Local CLI configuration for the disposable MindMap Pro test stack; verify the exact shared Gallery Abah project ref before any hosted linking or migration.
 project_id = "mindmap-pro"
 
 [api]
