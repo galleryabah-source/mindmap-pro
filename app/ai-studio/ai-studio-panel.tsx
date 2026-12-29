@@ -302,7 +302,7 @@ export function AIStudioPanel() {
                 }}
               />
             </label>
-            <span>PDF (maks. 5 MB, 100 halaman) · TXT · MD · CSV · TSV (maks. 1 MB) · kuota gabungan 10 MB/hari per pengguna</span>
+            <span>PDF (maks. 4 MB, 100 halaman) · TXT · MD · CSV · TSV (maks. 1 MB) · kuota gabungan 10 MB/hari per pengguna</span>
           </div>
           {sourceDocument ? (
             <div className={styles.documentMetadata}>
