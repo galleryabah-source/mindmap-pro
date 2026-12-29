@@ -79,6 +79,12 @@ jobs:
           exit 1
       - name: Verify real Supabase Auth and tenant-isolated graph API
         run: node scripts/test-authenticated-graph-api.mjs
+      - name: Dump Next.js diagnostics after Auth integration failure
+        if: failure()
+        run: |
+          if [[ -f /tmp/mindmap-next.log ]]; then
+            tail -n 160 /tmp/mindmap-next.log
+          fi
       - name: Install PostgreSQL client for independent sessions
         run: |
           if ! command -v psql >/dev/null 2>&1; then
