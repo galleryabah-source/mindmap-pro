@@ -2,9 +2,9 @@
 
 ## Status
 
-Implementation groundwork only. The strict input parser, server-only Supabase Admin client, HMAC-keyed signup rate limiter, pure signup state machine, and request-side signup orchestration contract are implemented and covered by unit tests. The signup HTTP endpoint is not enabled. No mail provider is configured, no hosted Supabase settings have changed, and the public browser signup flow remains unchanged.
+Implementation groundwork only. The strict input parser, server-only Supabase Admin client, HMAC-keyed signup rate limiter, pure signup state machine, request-side signup orchestration contract, durable signup intent ledger, and atomic Auth intent binding are implemented. CI run #1239 passed the isolated Supabase migration and pgTAP suite (13 files, 223 tests), trusted Admin lifecycle, authenticated API/tenant isolation, and graph concurrency checks. The signup HTTP endpoint is not enabled. No mail provider is configured, no hosted Supabase settings have changed, and the public browser signup flow remains unchanged.
 
-Production signup must remain disabled until the durable intent/outbox adapters, identity recovery, delivery worker, trusted proxy source, provider policy, and end-to-end tests are implemented and verified.
+Production signup must remain disabled until the durable outbox adapter, server signup route, delivery worker, trusted proxy source, provider policy, and end-to-end signup delivery tests are implemented and verified.
 
 ## Trust boundary
 
