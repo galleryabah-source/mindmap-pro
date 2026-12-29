@@ -142,7 +142,17 @@ export function isSameOriginRequest(request: Pick<Request, "url" | "headers">): 
   const origin = request.headers.get("origin");
   if (!origin || origin === "null") return false;
   try {
-    return new URL(origin).origin === new URL(request.url).origin;
+    const originUrl = new URL(origin);
+    const forwardedHost = request.headers.get("x-forwarded-host")?.split(",")[0]?.trim();
+    const requestHost = forwardedHost || request.headers.get("host");
+    const forwardedProto = request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim();
+    const requestProto = forwardedProto
+      ? `${forwardedProto.replace(/:$/, "")}:`
+      : new URL(request.url).protocol;
+
+    if (!requestHost || !["http:", "https:"].includes(requestProto)) return false;
+    return originUrl.host.toLowerCase() === requestHost.toLowerCase()
+      && originUrl.protocol === requestProto;
   } catch {
     return false;
   }
