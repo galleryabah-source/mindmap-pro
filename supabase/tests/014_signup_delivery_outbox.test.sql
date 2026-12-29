@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(28);
+select plan(29);
 
 select has_table('mindmap_private','signup_delivery_outbox','private confirmation outbox exists');
 select has_function('mindmap_private','enqueue_signup_confirmation',array['uuid','text','uuid'],'atomic enqueue RPC exists');
@@ -40,6 +40,12 @@ select is(
 select is(
   mindmap_private.claim_signup_confirmation(repeat('a',64),120)->>'kind',
   'claimed','worker claims a pending delivery under a bounded lease'
+);
+select is(
+  (select auth_user_id::text from mindmap_private.signup_intents
+   where id='30000000-0000-4000-8000-000000000001'),
+  '40000000-0000-4000-8000-000000000001',
+  'claimed outbox is linked to the expected Auth identity'
 );
 select throws_ok($$
   select mindmap_private.finish_signup_confirmation(
