@@ -21,6 +21,38 @@ function json(body: Record<string, unknown>, status: number, headers?: HeadersIn
   });
 }
 
+
+async function readBoundedBody(request: Request): Promise<string> {
+  if (!request.body) return "";
+
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let totalBytes = 0;
+
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      totalBytes += value.byteLength;
+      if (totalBytes > MAX_BODY_BYTES) {
+        await reader.cancel();
+        throw new RangeError("SIGNUP_BODY_TOO_LARGE");
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+
+  const body = new Uint8Array(totalBytes);
+  let offset = 0;
+  for (const chunk of chunks) {
+    body.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return new TextDecoder("utf-8", { fatal: true }).decode(body);
+}
+
 function isAllowedOrigin(request: NextRequest): boolean {
   const configuredOrigin = process.env.MINDMAP_PUBLIC_APP_ORIGIN?.trim();
   if (!configuredOrigin) return false;
@@ -64,12 +96,12 @@ export async function POST(request: NextRequest) {
 
   let rawBody: string;
   try {
-    rawBody = await request.text();
-  } catch {
+    rawBody = await readBoundedBody(request);
+  } catch (error) {
+    if (error instanceof RangeError && error.message === "SIGNUP_BODY_TOO_LARGE") {
+      return json({ error: "REQUEST_TOO_LARGE" }, 413);
+    }
     return json({ error: "INVALID_REQUEST" }, 400);
-  }
-  if (Buffer.byteLength(rawBody, "utf8") > MAX_BODY_BYTES) {
-    return json({ error: "REQUEST_TOO_LARGE" }, 413);
   }
 
   let payload: unknown;
