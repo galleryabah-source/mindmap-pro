@@ -51,12 +51,12 @@ async function createSession(label) {
   return { userId: created.data.user.id, cookie: cookieHeader, sessionClient };
 }
 
-async function request(path, { cookie, method = "GET", body, origin = baseUrl } = {}) {
+async function request(path, { cookie, method = "GET", body, origin = baseUrl, idempotencyKey } = {}) {
   const headers = { origin };
   if (cookie) headers.cookie = cookie;
   if (body !== undefined) {
     headers["content-type"] = "application/json";
-    headers["idempotency-key"] = `integration-${suffix}-${Math.random().toString(16).slice(2)}`;
+    headers["idempotency-key"] = idempotencyKey ?? `integration-${suffix}-${Math.random().toString(16).slice(2)}`;
   }
   const response = await fetch(new URL(path, baseUrl), {
     method,
@@ -108,6 +108,11 @@ try {
     throw new Error("Owner cannot list the map created through the authenticated API.");
   }
 
+  const initialRead = await request(`/api/maps/${mapId}`, { cookie: owner.cookie });
+  if (initialRead.response.status !== 200 || initialRead.payload?.data?.revision !== 1) {
+    throw new Error("Owner cannot read the initial canonical graph snapshot.");
+  }
+
   const outsiderList = await request(`/api/maps?workspaceId=${workspace.data}`, { cookie: outsider.cookie });
   if (outsiderList.response.status !== 200 || outsiderList.payload?.data?.length !== 0) {
     throw new Error("Cross-tenant map listing leaked data or returned an unexpected status.");
@@ -116,6 +121,51 @@ try {
   const outsiderRead = await request(`/api/maps/${mapId}`, { cookie: outsider.cookie });
   if (outsiderRead.response.status !== 404 || outsiderRead.payload?.error?.code !== "MAP_NOT_FOUND") {
     throw new Error("Cross-tenant map read did not return the non-disclosing MAP_NOT_FOUND response.");
+  }
+
+  const updatedGraph = {
+    ...graph,
+    title: "Authenticated API Revision 2",
+    nodes: [{ id: "root", parentId: null, position: { x: 20, y: 30 }, data: { label: "Revision 2" } }],
+  };
+  const saveKey = `integration-save-${suffix}`;
+  const saveBody = { expectedRevision: 1, graph: updatedGraph, note: "Auth API integration save" };
+  const saved = await request(`/api/maps/${mapId}`, {
+    cookie: owner.cookie, method: "PATCH", body: saveBody, idempotencyKey: saveKey,
+  });
+  if (saved.response.status !== 200 || saved.payload?.data?.revision !== 2) {
+    throw new Error(`Authenticated graph save failed: HTTP ${saved.response.status} ${JSON.stringify(saved.payload)}`);
+  }
+
+  const replayedSave = await request(`/api/maps/${mapId}`, {
+    cookie: owner.cookie, method: "PATCH", body: saveBody, idempotencyKey: saveKey,
+  });
+  if (replayedSave.response.status !== 200 || replayedSave.payload?.data?.revision !== 2) {
+    throw new Error("Retrying an identical idempotent save did not return the original revision 2 result.");
+  }
+
+  const revisions = await request(`/api/maps/${mapId}/revisions?limit=10`, { cookie: owner.cookie });
+  if (revisions.response.status !== 200
+    || revisions.payload?.data?.length !== 2
+    || revisions.payload.data[0]?.revision !== 2
+    || revisions.payload.data[1]?.revision !== 1) {
+    throw new Error("Revision history is missing or not ordered newest-first.");
+  }
+
+  const restored = await request(`/api/maps/${mapId}/restore`, {
+    cookie: owner.cookie,
+    method: "POST",
+    body: { sourceRevision: 1, expectedRevision: 2 },
+  });
+  if (restored.response.status !== 200 || restored.payload?.data?.revision !== 3
+    || restored.payload?.data?.sourceRevision !== 1) {
+    throw new Error(`Revision restore failed: HTTP ${restored.response.status} ${JSON.stringify(restored.payload)}`);
+  }
+
+  const afterRestore = await request(`/api/maps/${mapId}`, { cookie: owner.cookie });
+  if (afterRestore.response.status !== 200 || afterRestore.payload?.data?.revision !== 3
+    || afterRestore.payload?.data?.graph?.nodes?.[0]?.data?.label !== "Root") {
+    throw new Error("Restored canonical snapshot does not match source revision 1.");
   }
 
   const crossOrigin = await request("/api/maps", {
@@ -130,7 +180,8 @@ try {
 
   console.log("PASS: Supabase Auth created and authenticated two independent users.");
   console.log("PASS: authenticated owner created a workspace and map through the real Next.js API.");
-  console.log("PASS: owner can list its own map; a second authenticated tenant cannot enumerate or read it.");
+  console.log("PASS: owner can list and read its map; a second authenticated tenant cannot enumerate or read it.");
+  console.log("PASS: graph save, idempotent retry, revision history and restore all completed through the real API.");
   console.log("PASS: unauthenticated requests return 401 and cross-origin mutations return 403.");
 } finally {
   if (workspaceId) {
