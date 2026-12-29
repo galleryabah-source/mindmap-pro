@@ -114,7 +114,7 @@ export async function extractScannedPdfInBrowser(
       }
 
       const tesseract = await import("tesseract.js");
-      workerRef.current = await tesseract.createWorker("ind", 1, {
+      const ocrWorker = await tesseract.createWorker("ind", 1, {
         workerPath: "https://cdn.jsdelivr.net/npm/tesseract.js@7.0.0/dist/worker.min.js",
         corePath: "https://cdn.jsdelivr.net/npm/tesseract.js-core@7.0.0",
         langPath: "https://cdn.jsdelivr.net/gh/tesseract-ocr/tessdata_fast@87416418657359cb625c412a48b6e1d6d41c29bd",
@@ -129,8 +129,9 @@ export async function extractScannedPdfInBrowser(
           });
         },
       });
+      workerRef.current = ocrWorker;
       if (timedOut) {
-        await workerRef.current.terminate();
+        await ocrWorker.terminate();
         throw new BrowserPdfOcrError("OCR melewati batas waktu.", "OCR_TIMEOUT");
       }
 
@@ -173,7 +174,7 @@ export async function extractScannedPdfInBrowser(
             canvasContext: context,
             viewport,
           }).promise;
-          const result = await workerRef.current.recognize(canvas);
+          const result = await ocrWorker.recognize(canvas);
           const pageText = result.data.text.trim();
           const confidence = Number.isFinite(result.data.confidence)
             ? Math.max(0, Math.min(100, result.data.confidence))
