@@ -26,6 +26,17 @@ All private responses use Cache-Control: private, no-store, max-age=0 and Vary: 
 - JSON request bodies are streamed and limited to 8,000,000 bytes. The database enforces the same serialized graph size limit.
 - All graph mutations execute through authenticated SECURITY DEFINER RPCs. Database authorization is authoritative; UI state is not an authorization boundary.
 
+## Automated API route coverage
+
+The route-level suite invokes the actual Next.js route handlers with a mocked authenticated Supabase client. It covers:
+- Unauthenticated request rejection and cross-origin mutation rejection before database access.
+- Map listing and current snapshot/revision consistency checks.
+- Create, save and restore RPC contracts, including expected revision and idempotency key propagation.
+- Revision pagination without returning snapshot payloads.
+- Private no-store response headers and rejection of mismatched RPC map identity.
+
+These tests verify HTTP route behavior and request-to-RPC contracts; they do not replace real Supabase Auth/RLS tenant-isolation tests or a two-session database concurrency race test.
+
 ## Error mapping
 
 | HTTP | Code | Meaning |
@@ -42,4 +53,4 @@ Unexpected database details are never returned to clients.
 
 ## Release boundary
 
-The API routes are implementation candidates until exact-head CI, dedicated Supabase Auth/RLS tests, API integration tests, browser UAT, backup/restore and deployment checks pass. The editor remains local-first until those gates are accepted. A successful Vercel Preview is not evidence that the hosted Supabase environment is configured.
+The API routes are implementation candidates until exact-head CI, dedicated Supabase Auth/RLS tenant-isolation tests, browser UAT, backup/restore and deployment checks pass. The editor remains local-first until those gates are accepted. A successful Vercel Preview is not evidence that the hosted Supabase environment is configured.
