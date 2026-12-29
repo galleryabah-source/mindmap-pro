@@ -68,7 +68,7 @@ jobs:
               exit 1
             fi
             http_code="$(curl --max-time 2 --silent --output /dev/null --write-out '%{http_code}' "$base_url/api/health" || true)"
-            if [[ "$http_code" =~ ^[23][0-9][0-9]$ || "$http_code" =~ ^4[0-9][0-9]$ ]]; then
+            if [[ "$http_code" == "200" ]]; then
               echo "Next.js production server is ready (HTTP $http_code; PID $server_pid; port $port)."
               exit 0
             fi
