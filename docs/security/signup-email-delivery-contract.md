@@ -38,14 +38,6 @@ The provider adapter must be configured on the server. A missing or invalid conf
 8. Redirect only to a safe same-origin route. Remove token material from the final URL.
 
 
-2. Apply per-IP and per-email throttling, plus a global abuse budget. Avoid revealing whether an email address already exists.
-3. Create the Auth user with email confirmation pending and trusted app metadata set server-side.
-4. Generate the confirmation link using the supported Supabase Admin API.
-5. Deliver the link through the adapter.
-6. If delivery fails after user creation, return a generic response and record a recoverable pending-delivery state. Do not create a second user on retry. Provide a separately throttled resend operation.
-7. Confirmation callback verifies the token hash with the fixed email token type and creates the cookie-aware session.
-8. Redirect only to a safe same-origin route. Remove token material from the final URL.
-
 ## Duplicate, resend, and recovery behavior
 
 - Duplicate signup attempts must not disclose account existence.
