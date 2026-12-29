@@ -153,6 +153,26 @@ describe("runTrustedSignup", () => {
     });
   });
 
+  it("records permanent email delivery errors as failed", async () => {
+    const deps = makeDependencies({
+      deliverConfirmationEmail: vi.fn().mockResolvedValue({
+        accepted: false,
+        retryable: false,
+        errorCode: "INVALID_RECIPIENT",
+      }),
+    });
+
+    await expect(runTrustedSignup(input, context, deps)).resolves.toEqual({
+      kind: "accepted",
+    });
+    expect(deps.recordDeliveryOutcome).toHaveBeenCalledWith({
+      userId: "user-123",
+      correlationId: context.requestId,
+      status: "failed",
+      errorCode: "INVALID_RECIPIENT",
+    });
+  });
+
   it("does not record or send a confirmation link when user creation fails", async () => {
     const deps = makeDependencies({
       createUnconfirmedUser: vi.fn().mockResolvedValue({
