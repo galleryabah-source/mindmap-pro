@@ -3,6 +3,7 @@
  *
  * Required Worker secrets/vars:
  * - MINDMAP_ORIGIN: private/restricted origin base URL, e.g. https://origin.example.net
+ * - MINDMAP_PUBLIC_HOST: exact public hostname routed to this Worker, e.g. mindmap.example.com
  * - CLOUDFLARE_PROXY_HMAC_SECRET: same random secret as the Next.js origin
  *
  * Bind this Worker to the public application hostname. The origin must reject
@@ -11,7 +12,7 @@
  */
 export default {
   async fetch(request, env) {
-    if (!env.MINDMAP_ORIGIN || !env.CLOUDFLARE_PROXY_HMAC_SECRET) {
+    if (!env.MINDMAP_ORIGIN || !env.MINDMAP_PUBLIC_HOST || !env.CLOUDFLARE_PROXY_HMAC_SECRET) {
       return new Response("Proxy is not configured", { status: 503 });
     }
 
@@ -19,6 +20,10 @@ export default {
     if (!clientIp) return new Response("Proxy identity unavailable", { status: 403 });
 
     const incoming = new URL(request.url);
+    const publicHost = String(env.MINDMAP_PUBLIC_HOST).trim().toLowerCase();
+    if (!publicHost || incoming.hostname.toLowerCase() !== publicHost) {
+      return new Response("Unknown public host", { status: 421 });
+    }
     let origin;
     try {
       origin = new URL(env.MINDMAP_ORIGIN);
@@ -47,7 +52,7 @@ export default {
       "mindmap-cloudflare-proxy-v1",
       timestamp,
       request.method.toUpperCase(),
-      incoming.pathname,
+      incoming.pathname + incoming.search,
       clientIp.trim(),
     ].join("\n");
 
