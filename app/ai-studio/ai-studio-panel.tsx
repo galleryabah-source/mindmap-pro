@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { AlertCircle, ArrowDownToLine, CheckCircle2, FileText, LoaderCircle, ShieldCheck, Sparkles, Upload, WandSparkles } from "lucide-react";
 import {
   knowledgeDraftToCanonicalGraph,
@@ -52,7 +52,7 @@ export function AIStudioPanel() {
   const [isGenerating, setIsGenerating] = useState(false);
   const [isExtracting, setIsExtracting] = useState(false);
   const [sourceExtractionMethod, setSourceExtractionMethod] = useState<"text" | "manual">("manual");
-  const [sourceDocument, setSourceDocument] = useState<NonNullable<SourceDocumentResponse["data"]>["metadata"] | null>(null);
+  const [sourceDocument, setSourceDocument] = useState<NonNullable<SourceDocumentResponse["data"]>["metadata"] | null>(null);\n  const sourceTextareaRef = useRef<HTMLTextAreaElement | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -97,7 +97,7 @@ export function AIStudioPanel() {
     setNotice("Contoh dimuat. Jalankan validasi untuk melihat pratinjau.");
   }
 
-  function validateDraft() {
+  function focusSourceReference(reference: KnowledgeDraft["topics"][number]["sourceReferences"][number]) {\n    const textarea = sourceTextareaRef.current;\n    if (!textarea) return;\n    textarea.focus();\n    textarea.setSelectionRange(reference.start, reference.end);\n    setNotice("Kutipan sumber dipilih pada posisi aslinya. Pastikan konteks sebelum menyetujui draft.");\n  }\n\n  function validateDraft() {
     setError("");
     setNotice("");
     setPreview(null);
@@ -361,6 +361,22 @@ export function AIStudioPanel() {
                   <strong>{topic.label}</strong>
                   <span>{topic.parentDraftId ? `Parent: ${preview.draft.topics.find((item) => item.draftId === topic.parentDraftId)?.label ?? topic.parentDraftId}` : "Cabang utama"}</span>
                   {topic.explanation ? <p>{topic.explanation}</p> : null}
+                  <div className={styles.evidenceList}>
+                    <strong>Bukti sumber</strong>
+                    {topic.sourceReferences.map((reference) => (
+                      <button
+                        className={styles.evidenceButton}
+                        key={`${reference.start}:${reference.end}`}
+                        type="button"
+                        onClick={() => focusSourceReference(reference)}
+                        aria-label={`Pilih kutipan sumber untuk topik ${topic.label}`}
+                      >
+                        <span>{[reference.page ? `Halaman ${reference.page}` : null, reference.section].filter(Boolean).join(" · ") || "Lokasi sumber tidak ditentukan"}</span>
+                        <q>{reference.quote}</q>
+                        <small>Posisi karakter {reference.start}–{reference.end} · pilih untuk menyorot sumber</small>
+                      </button>
+                    ))}
+                  </div>
                 </div>
                 <span className={styles.referenceCount}>{topic.sourceReferences.length} sumber</span>
               </article>
