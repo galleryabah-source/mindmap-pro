@@ -43,6 +43,8 @@ import {
   X,
 } from "lucide-react";
 import { initialEdges, initialNodes } from "@/lib/demo-map";
+import { WorkspacePicker } from "@/app/components/editor/workspace-picker";
+import type { CloudMapDocument } from "@/lib/client/graph-persistence";
 import { parseStoredMapDocument, serializeMapDocument } from "@/lib/domain/document-lifecycle";
 import { addChildTopic, addCrossLink, deleteCrossLinks, deleteTopicSubtree, moveTopic, reparentTopic, updateTopicContent } from "@/lib/domain/graph-commands";
 import { fromCanonicalGraph, toCanonicalGraph } from "@/lib/domain/graph-adapter";
@@ -72,6 +74,7 @@ export default function HomePage() {
   const [restoreSafe, setRestoreSafe] = useState(false);
   const [recoveryBackupSafe, setRecoveryBackupSafe] = useState(false);
   const [notice, setNotice] = useState("");
+  const [activeCloudMap, setActiveCloudMap] = useState<Pick<CloudMapDocument, "id" | "workspaceId" | "revision"> | null>(null);
   const importInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -143,6 +146,33 @@ export default function HomePage() {
     } catch {
       setNotice("Tautan tidak dapat disalin. Salin alamat halaman melalui address bar browser.");
     }
+  }, []);
+
+  const canonicalGraph = useMemo(() => {
+    try {
+      return toCanonicalGraph(title, nodes, edges);
+    } catch {
+      return null;
+    }
+  }, [title, nodes, edges]);
+
+  const applyCloudDocument = useCallback((document: CloudMapDocument) => {
+    const visual = fromCanonicalGraph(document.graph);
+    setNodes(visual.nodes);
+    setEdges(visual.edges);
+    setTitle(document.title);
+    setSelectedId("root");
+    setHistory(createHistory({ nodes: visual.nodes, edges: visual.edges, title: document.title }));
+    setActiveCloudMap({
+      id: document.id,
+      workspaceId: document.workspaceId,
+      revision: document.revision,
+    });
+    setNotice(`Mind map “${document.title}” dimuat dari cloud, revisi ${document.revision}. Draft lokal sebelumnya tetap tersimpan pada perangkat.`);
+  }, [setNodes, setEdges]);
+
+  const handleCloudMapSaved = useCallback((revision: number) => {
+    setActiveCloudMap((current) => current ? { ...current, revision } : current);
   }, []);
 
   const selectedNode = useMemo(
@@ -456,22 +486,26 @@ export default function HomePage() {
           <div className="brand-mark"><GitBranch size={21} strokeWidth={2.4} /></div>
           {outlineOpen && <div><div className="brand-name">mindmap<span>pro</span></div><div className="brand-caption">VISUAL KNOWLEDGE STUDIO</div></div>}
         </div>
-        <button className="workspace-switch" onClick={() => setTitle("Ruang ide saya")} title="Pilih workspace">
-          <div className="workspace-avatar">M</div>
-          {outlineOpen && <><div className="workspace-copy"><strong>Workspace pribadi</strong><span>Free workspace</span></div><ChevronDown size={15} /></>}
-        </button>
+        <WorkspacePicker
+          title={title}
+          graph={canonicalGraph}
+          activeMap={activeCloudMap}
+          onOpenMap={applyCloudDocument}
+          onMapCreated={applyCloudDocument}
+          onMapSaved={handleCloudMapSaved}
+        />
         <div className="rail-section-label">{outlineOpen ? "WORKSPACE" : "WS"}</div>
         <nav className="rail-nav">
-          <button className="rail-link active"><FolderOpen size={17} /><span>Semua mind map</span><span className="nav-count">4</span></button>
-          <button className="rail-link"><LayoutTemplate size={17} /><span>Template</span></button>
-          <button className="rail-link"><Sparkles size={17} /><span>AI Knowledge Studio</span><span className="new-pill">NEW</span></button>
+          <button className="rail-link active" onClick={() => document.getElementById("workspace-picker-trigger")?.click()}><FolderOpen size={17} /><span>Semua mind map</span></button>
+          <button className="rail-link" disabled title="Template belum tersedia"><LayoutTemplate size={17} /><span>Template</span><span className="new-pill">SEGERA</span></button>
+          <button className="rail-link" disabled title="AI Knowledge Studio belum tersedia"><Sparkles size={17} /><span>AI Knowledge Studio</span><span className="new-pill">SEGERA</span></button>
         </nav>
         <div className="rail-section-label rail-section-spaced">DRAFT PERANGKAT INI</div>
         <div className="recent-map selected" aria-current="page"><span className="recent-dot purple" /><span>{title}</span><span className="local-only-label">LOKAL</span></div>
         <div className="rail-spacer" />
         <div className="rail-bottom">
-          <button className="rail-link"><CircleHelp size={17} /><span>Bantuan & panduan</span></button>
-          <button className="rail-link"><Settings2 size={17} /><span>Pengaturan</span></button>
+          <button className="rail-link" onClick={() => setNotice("Panduan penggunaan akan tersedia di menu bantuan. Untuk saat ini, gunakan Dashboard untuk mengelola workspace.")}><CircleHelp size={17} /><span>Bantuan & panduan</span></button>
+          <button className="rail-link" disabled title="Pengaturan belum tersedia"><Settings2 size={17} /><span>Pengaturan</span><span className="new-pill">SEGERA</span></button>
           <div className="profile-card local-mode-card"><div className="profile-avatar"><FolderOpen size={15} /></div><div className="profile-copy"><strong>Editor lokal</strong><span>Autosave di perangkat ini</span></div></div>
         </div>
       </aside>
