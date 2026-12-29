@@ -1,0 +1,232 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { AlertCircle, ArrowDownToLine, CheckCircle2, FileText, ShieldCheck, Sparkles } from "lucide-react";
+import {
+  knowledgeDraftToCanonicalGraph,
+  validateKnowledgeDraft,
+  type KnowledgeDraft,
+} from "@/lib/domain/ai-knowledge-draft";
+import type { CanonicalGraph } from "@/lib/domain/graph-commands";
+import styles from "./ai-studio.module.css";
+
+const EXAMPLE_SOURCE = "Strategi organisasi dimulai dari tujuan yang terukur. Risiko dipantau secara berkala.";
+const EXAMPLE_QUOTE = "tujuan yang terukur";
+const EXAMPLE_START = EXAMPLE_SOURCE.indexOf(EXAMPLE_QUOTE);
+
+const EXAMPLE_DRAFT = {
+  title: "Strategi Organisasi",
+  topics: [{
+    draftId: "tujuan",
+    parentDraftId: null,
+    label: "Tujuan terukur",
+    explanation: "Tujuan organisasi perlu dirumuskan secara terukur.",
+    sourceReferences: [{
+      start: EXAMPLE_START,
+      end: EXAMPLE_START + EXAMPLE_QUOTE.length,
+      quote: EXAMPLE_QUOTE,
+      section: "Teks sumber",
+    }],
+  }],
+  edges: [],
+  warnings: ["Contoh draft untuk menguji validasi; bukan hasil AI."],
+  provenance: { sourceId: "contoh-lokal", extractionMethod: "manual" },
+};
+
+type ValidatedPreview = { draft: KnowledgeDraft; graph: CanonicalGraph };
+
+export function AIStudioPanel() {
+  const [sourceText, setSourceText] = useState("");
+  const [draftJson, setDraftJson] = useState("");
+  const [preview, setPreview] = useState<ValidatedPreview | null>(null);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+
+  const sourceStats = useMemo(() => ({
+    characters: sourceText.length,
+    words: sourceText.trim() ? sourceText.trim().split(/\s+/).length : 0,
+  }), [sourceText]);
+
+  function loadExample() {
+    setSourceText(EXAMPLE_SOURCE);
+    setDraftJson(JSON.stringify(EXAMPLE_DRAFT, null, 2));
+    setPreview(null);
+    setError("");
+    setNotice("Contoh dimuat. Jalankan validasi untuk melihat pratinjau.");
+  }
+
+  function validateDraft() {
+    setError("");
+    setNotice("");
+    setPreview(null);
+    try {
+      const parsed: unknown = JSON.parse(draftJson);
+      const draft = validateKnowledgeDraft(parsed, sourceText);
+      const graph = knowledgeDraftToCanonicalGraph(draft);
+      setPreview({ draft, graph });
+      setNotice("Validasi berhasil. Periksa sumber, peringatan, dan struktur sebelum mengunduh.");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Draft tidak dapat divalidasi.");
+    }
+  }
+
+  function acceptAndDownload() {
+    if (!preview) return;
+    const document = {
+      format: "mindmap-pro",
+      version: 2,
+      graph: preview.graph,
+    };
+    const blob = new Blob([JSON.stringify(document, null, 2)], {
+      type: "application/json;charset=utf-8",
+    });
+    const url = URL.createObjectURL(blob);
+    const anchor = window.document.createElement("a");
+    anchor.href = url;
+    anchor.download = "mindmap-pro-ai-draft.json";
+    anchor.click();
+    URL.revokeObjectURL(url);
+    setNotice("Dokumen kanonis berhasil disiapkan untuk diunduh. Impor ke editor setelah pemeriksaan akhir.");
+  }
+
+  return (
+    <div className={styles.page}>
+      <section className={styles.statusCard} aria-labelledby="ai-status-title">
+        <div className={styles.statusIcon}><Sparkles size={21} aria-hidden="true" /></div>
+        <div className={styles.statusCopy}>
+          <span className={styles.eyebrow}>AI PIPELINE / PROVIDER STATUS</span>
+          <h2 id="ai-status-title">Validasi dan review draft sudah tersedia</h2>
+          <p>Provider AI belum dikonfigurasi. Pembuatan draft otomatis belum aktif; modul ini menerima keluaran terstruktur untuk diperiksa sebelum masuk ke editor.</p>
+        </div>
+        <span className={styles.statusPill}>Provider belum aktif</span>
+      </section>
+
+      <section className={styles.guardrails} aria-label="Kontrol keamanan">
+        <div><ShieldCheck size={17} aria-hidden="true" /><span>Referensi kutipan dicocokkan dengan offset teks sumber.</span></div>
+        <div><FileText size={17} aria-hidden="true" /><span>Draft invalid ditolak seluruhnya, tanpa perubahan parsial.</span></div>
+        <div><CheckCircle2 size={17} aria-hidden="true" /><span>Persetujuan dan impor tetap tindakan eksplisit pengguna.</span></div>
+      </section>
+
+      <section className={styles.workspace} aria-label="Input sumber dan draft">
+        <div className={styles.panel}>
+          <div className={styles.panelHeading}>
+            <div>
+              <span className={styles.step}>01 / SOURCE</span>
+              <h3>Teks sumber</h3>
+              <p>Tempel teks hasil ekstraksi yang akan menjadi dasar referensi draft.</p>
+            </div>
+            <span className={styles.counter}>{sourceStats.characters.toLocaleString("id-ID")} karakter</span>
+          </div>
+          <textarea
+            className={styles.textarea}
+            value={sourceText}
+            onChange={(event) => {
+              setSourceText(event.target.value);
+              setPreview(null);
+              setError("");
+            }}
+            maxLength={200000}
+            rows={12}
+            placeholder="Tempel teks dokumen di sini. Maksimal 200.000 karakter."
+            aria-label="Teks sumber"
+          />
+          <div className={styles.panelFooter}>
+            <span>{sourceStats.words.toLocaleString("id-ID")} kata · teks tidak dikirim ke layanan eksternal.</span>
+          </div>
+        </div>
+
+        <div className={styles.panel}>
+          <div className={styles.panelHeading}>
+            <div>
+              <span className={styles.step}>02 / STRUCTURED DRAFT</span>
+              <h3>Draft terstruktur</h3>
+              <p>Masukkan JSON sesuai kontrak AI Knowledge Draft.</p>
+            </div>
+            <button className={styles.textButton} type="button" onClick={loadExample}>Muat contoh</button>
+          </div>
+          <textarea
+            className={styles.textarea}
+            value={draftJson}
+            onChange={(event) => {
+              setDraftJson(event.target.value);
+              setPreview(null);
+              setError("");
+            }}
+            rows={12}
+            spellCheck={false}
+            placeholder={'{
+  "title": "Judul mind map",
+  "topics": [],
+  "edges": [],
+  "warnings": [],
+  "provenance": {
+    "sourceId": "source-1",
+    "extractionMethod": "text"
+  }
+}'}
+            aria-label="JSON draft terstruktur"
+          />
+          <div className={styles.panelFooter}>
+            <span>Topik maks. 200 · cross-link maks. 500 · kutipan harus cocok persis.</span>
+          </div>
+        </div>
+      </section>
+
+      <div className={styles.actions}>
+        <button className={styles.validateButton} type="button" onClick={validateDraft} disabled={!sourceText.trim() || !draftJson.trim()}>
+          <ShieldCheck size={16} aria-hidden="true" /> Validasi dan pratinjau
+        </button>
+        <button className={styles.acceptButton} type="button" onClick={acceptAndDownload} disabled={!preview}>
+          <ArrowDownToLine size={16} aria-hidden="true" /> Terima dan unduh JSON
+        </button>
+      </div>
+
+      {error ? <p className={styles.error} role="alert"><AlertCircle size={16} aria-hidden="true" /> {error}</p> : null}
+      {notice ? <p className={styles.notice} role="status">{notice}</p> : null}
+
+      {preview ? (
+        <section className={styles.preview} aria-labelledby="preview-title">
+          <div className={styles.previewHeading}>
+            <div>
+              <span className={styles.step}>03 / REVIEW GATE</span>
+              <h3 id="preview-title">{preview.draft.title}</h3>
+              <p>Dokumen belum disimpan ke cloud atau diterapkan ke editor.</p>
+            </div>
+            <span className={styles.validPill}><CheckCircle2 size={14} /> Lolos validasi</span>
+          </div>
+          <div className={styles.metrics}>
+            <div><strong>{preview.draft.topics.length}</strong><span>Topik</span></div>
+            <div><strong>{preview.draft.edges.length}</strong><span>Cross-link</span></div>
+            <div><strong>{preview.draft.topics.reduce((sum, topic) => sum + topic.sourceReferences.length, 0)}</strong><span>Referensi sumber</span></div>
+            <div><strong>{preview.draft.warnings.length}</strong><span>Peringatan</span></div>
+          </div>
+          <div className={styles.topicList}>
+            {preview.draft.topics.map((topic) => (
+              <article className={styles.topic} key={topic.draftId}>
+                <div>
+                  <strong>{topic.label}</strong>
+                  <span>{topic.parentDraftId ? `Parent: ${preview.draft.topics.find((item) => item.draftId === topic.parentDraftId)?.label ?? topic.parentDraftId}` : "Cabang utama"}</span>
+                  {topic.explanation ? <p>{topic.explanation}</p> : null}
+                </div>
+                <span className={styles.referenceCount}>{topic.sourceReferences.length} sumber</span>
+              </article>
+            ))}
+          </div>
+          {preview.draft.warnings.length ? (
+            <div className={styles.warningList}>
+              <strong>Catatan review</strong>
+              <ul>{preview.draft.warnings.map((warning, index) => <li key={index}>{warning}</li>)}</ul>
+            </div>
+          ) : null}
+          <p className={styles.provenance}>Provenance: {preview.draft.provenance.sourceId} · metode {preview.draft.provenance.extractionMethod}{preview.draft.provenance.provider ? ` · ${preview.draft.provenance.provider}` : ""}{preview.draft.provenance.model ? ` / ${preview.draft.provenance.model}` : ""}</p>
+        </section>
+      ) : null}
+
+      <section className={styles.boundary}>
+        <h3>Batas implementasi saat ini</h3>
+        <p>Belum ada koneksi model AI, unggah PDF, OCR, embedding, atau penyimpanan cloud untuk draft. Validasi berjalan di browser pada teks yang Anda tempel. Setelah draft lolos pemeriksaan dan disetujui, file JSON dapat diimpor ke Mind Map Editor.</p>
+        <a href="/docs/AI_KNOWLEDGE_STUDIO.md" target="_blank" rel="noreferrer">Baca kontrak pipeline dan batas keamanan</a>
+      </section>
+    </div>
+  );
+}
