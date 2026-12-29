@@ -2,9 +2,9 @@
 
 ## Status
 
-Implementation groundwork only. The strict input parser, server-only Supabase Admin client, HMAC-keyed signup rate limiter, pure signup state machine, request-side signup orchestration contract, durable signup intent ledger, and atomic Auth intent binding are implemented. CI run #1239 passed the isolated Supabase migration and pgTAP suite (13 files, 223 tests), trusted Admin lifecycle, authenticated API/tenant isolation, and graph concurrency checks. The signup HTTP endpoint is not enabled. No mail provider is configured, no hosted Supabase settings have changed, and the public browser signup flow remains unchanged.
+Implementation groundwork only. The strict input parser, server-only Supabase Admin client, HMAC-keyed signup rate limiter, pure signup state machine, request-side signup orchestration contract, durable signup intent ledger, and atomic Auth intent binding are implemented. CI run #1239 passed the isolated Supabase migration and pgTAP suite (13 files, 223 tests), trusted Admin lifecycle, authenticated API/tenant isolation, and graph concurrency checks. The signup HTTP endpoint is not enabled. A private transactional confirmation outbox schema and service-role RPC lifecycle have now been added on this branch; their new pgTAP coverage is awaiting CI. No mail provider is configured, no hosted Supabase settings have changed, and the public browser signup flow remains unchanged.
 
-Production signup must remain disabled until the durable outbox adapter, server signup route, delivery worker, trusted proxy source, provider policy, and end-to-end signup delivery tests are implemented and verified.
+Production signup must remain disabled until concrete server adapters, server signup route, worker runtime, trusted proxy source, provider policy, and end-to-end signup delivery tests are implemented and verified.
 
 ## Trust boundary
 
@@ -119,3 +119,10 @@ This removes the need for the previously proposed signup-intent trigger bridge f
 ## Current boundary
 
 The existing browser signup is still active. The Admin client factory and signup orchestration contract are groundwork only. Do not merge or apply the trigger migration to the shared production Supabase project based on this design document.
+
+
+## Transactional confirmation outbox groundwork
+
+Migration `20261229090013_mindmap_signup_delivery_outbox.sql` adds a private, service-role-only outbox with one confirmation row per signup intent. Enqueue validates the durable intent lease and bound Auth user, then advances the intent and inserts the outbox row in one transaction. Worker claim uses a bounded lease and `FOR UPDATE SKIP LOCKED`. Definitive acceptance, retryable rejection, permanent rejection, and ambiguous provider outcomes have separate transitions. An expired sending lease becomes `delivery_unknown`; it is never automatically requeued. Explicit reconciliation is required before a safe retry. The worker claim response includes the bound Auth user ID so the worker can retrieve the existing Auth identity and generate a confirmation link immediately before delivery.
+
+The database lifecycle is groundwork only. No provider adapter, worker process, trusted proxy adapter, HTTP signup route, or production configuration has been activated. Test coverage is in `supabase/tests/014_signup_delivery_outbox.test.sql` and remains subject to CI validation.
