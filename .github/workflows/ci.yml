@@ -31,7 +31,12 @@ jobs:
         with:
           version: 2.122.0
       - name: Start isolated local Supabase stack
-        run: supabase start
+        run: |
+          if ! supabase start > /tmp/mindmap-supabase-start.log 2>&1; then
+            echo "Supabase local stack failed to start. Raw output is intentionally suppressed because it may contain ephemeral local credentials."
+            exit 1
+          fi
+          echo "Isolated local Supabase stack started successfully."
       - name: Install application dependencies
         run: npm ci
       - name: Export local Supabase test credentials
