@@ -9,7 +9,7 @@ security definer
 set search_path = ''
 as $function$
 begin
-  if new.app_metadata ->> 'app_context' is distinct from 'mindmap-pro'
+  if new.raw_app_meta_data ->> 'app_context' is distinct from 'mindmap-pro'
      and pg_catalog.to_regclass('public.user_profiles') is not null then
     insert into public.user_profiles (id, email, display_name, role, active)
     values (
