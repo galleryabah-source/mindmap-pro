@@ -125,3 +125,25 @@ The editor revalidates the handoff using the canonical document lifecycle and di
 - No cloud save or provider request is triggered.
 
 Cancel leaves the current editor content unchanged. Expired, malformed or structurally invalid handoffs are rejected. The existing JSON download/import workflow remains available as a fallback.
+
+
+## Page-aware evidence provenance (UI-03N foundation)
+
+Page numbers are extraction metadata, not model-authored facts. The provider JSON schema does not ask the model to generate page numbers. The server may receive a page-span index from a trusted extractor, validate its ordered non-overlapping character ranges, resolve each exact quotation to one page, and attach the page number after quote offsets are resolved. Quotes that cross page boundaries or fall outside all page spans are rejected. A manually supplied draft cannot claim a page number without a trusted page map.
+
+The page-span contract is bounded to 500 pages and uses the same UTF-16 character offsets as the source text and citation validator. This keeps page provenance deterministic across the AI provider, evidence inspector and future PDF/OCR adapters.
+
+### PDF/OCR implementation gate
+
+PDF and OCR extraction are NOT enabled by UI-03N. The repository currently has no pinned PDF parser or OCR runtime dependency in its lockfile. Do not add an unpinned runtime import, invoke shell utilities that may not exist in serverless production, or parse PDF bytes with ad-hoc regular expressions.
+
+Before accepting PDF uploads, a dedicated implementation must:
+- Pin a maintained parser and regenerate package-lock.json using npm; never hand-edit lockfile metadata.
+- Enforce a bounded upload size, page count, extracted character count, decompression/stream limits, parse timeout and worker memory budget.
+- Reject encrypted/password-protected PDFs, malformed xref/object streams, unsupported encryption and parser warnings that make page offsets unreliable.
+- Disable PDF JavaScript/evaluation and ignore embedded files, launch actions, forms and external links; never execute document content.
+- Extract text page-by-page and build trusted page spans from the exact concatenated output.
+- Run parser work away from the main request event loop with explicit cancellation and resource limits.
+- Add adversarial fixtures for malformed PDFs, huge compressed streams, object streams, duplicate pages, empty pages, Unicode, rotated text and page-boundary citations.
+
+OCR must be a separate opt-in fallback for pages whose native text coverage is insufficient. It must record engine/version, language pack, per-page confidence and extraction warnings. Low-confidence OCR text must be visibly marked and must not be treated as verified evidence. Indonesian language data and runtime size must be measured before selecting a local OCR engine. No paid OCR API or provider is enabled by this phase.

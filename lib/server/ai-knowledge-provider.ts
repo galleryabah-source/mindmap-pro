@@ -2,6 +2,7 @@ import {
   validateKnowledgeDraft,
   type KnowledgeDraft,
 } from "@/lib/domain/ai-knowledge-draft";
+import { resolveSourcePage, validateSourcePageSpans, type SourcePageSpan } from "@/lib/domain/source-page-map";
 
 export const AI_GATEWAY_ENDPOINT = "https://ai-gateway.vercel.sh/v1/chat/completions";
 export const AI_PROVIDER_LIMITS = {
@@ -85,10 +86,9 @@ const responseSchema = {
               additionalProperties: false,
               properties: {
                 quote: { type: "string" },
-                page: { type: ["integer", "null"] },
                 section: { type: ["string", "null"] },
               },
-              required: ["quote", "page", "section"],
+              required: ["quote", "section"],
             },
           },
         },
@@ -125,6 +125,7 @@ export function resolveProviderDraft(
   value: unknown,
   sourceText: string,
   provenance: KnowledgeDraft["provenance"],
+  pageSpansInput?: unknown,
 ): KnowledgeDraft {
   if (!isRecord(value)
     || typeof value.title !== "string"
@@ -134,13 +135,17 @@ export function resolveProviderDraft(
     throw new AIProviderError("Model mengembalikan struktur draft yang tidak valid.", "AI_INVALID_OUTPUT", 502);
   }
 
+  const pageSpans = pageSpansInput === undefined
+    ? undefined
+    : validateSourcePageSpans(pageSpansInput, sourceText);
   const warnings = value.warnings.filter((item): item is string => typeof item === "string");
   const topics = value.topics.map((candidate) => {
     if (!isRecord(candidate) || !Array.isArray(candidate.sourceReferences)) {
       throw new AIProviderError("Struktur topik hasil model tidak valid.", "AI_INVALID_OUTPUT", 502);
     }
     const sourceReferences = candidate.sourceReferences.map((reference) => {
-      if (!isRecord(reference) || typeof reference.quote !== "string" || !reference.quote.trim()) {
+      if (!isRecord(reference) || typeof reference.quote !== "string" || !reference.quote.trim()
+        || (reference.page !== undefined && reference.page !== null)) {
         throw new AIProviderError("Kutipan sumber hasil model tidak valid.", "AI_INVALID_OUTPUT", 502);
       }
       const start = sourceText.indexOf(reference.quote);
@@ -150,13 +155,22 @@ export function resolveProviderDraft(
       if (sourceText.indexOf(reference.quote, start + 1) >= 0) {
         warnings.push("Satu atau lebih kutipan muncul berulang; posisi referensi menggunakan kemunculan pertama yang cocok.");
       }
+      const end = start + reference.quote.length;
+      let page: number | null = null;
+      try {
+        if (pageSpans) page = resolveSourcePage(start, end, pageSpans);
+      } catch (error) {
+        throw new AIProviderError(
+          error instanceof Error ? error.message : "Pemetaan halaman kutipan tidak valid.",
+          "AI_INVALID_OUTPUT",
+          422,
+        );
+      }
       return {
         start,
-        end: start + reference.quote.length,
+        end,
         quote: reference.quote,
-        ...(Number.isSafeInteger(reference.page) && (reference.page as number) > 0
-          ? { page: reference.page as number }
-          : {}),
+        ...(page === null ? {} : { page }),
         ...(typeof reference.section === "string" && reference.section.length <= 300
           ? { section: reference.section }
           : {}),
@@ -173,7 +187,7 @@ export function resolveProviderDraft(
     provenance,
   };
   try {
-    return validateKnowledgeDraft(draft, sourceText);
+    return validateKnowledgeDraft(draft, sourceText, pageSpans);
   } catch {
     throw new AIProviderError("Draft hasil model gagal validasi integritas sumber atau struktur graph.", "AI_INVALID_OUTPUT", 422);
   }
@@ -181,7 +195,7 @@ export function resolveProviderDraft(
 
 export function buildKnowledgeMessages(input: {
   sourceText: string;
-  extractionMethod: "text" | "manual";
+  extractionMethod: "text" | "ocr" | "manual";
 }): Array<{ role: "system" | "user"; content: string }> {
   const system = [
     "Anda adalah mesin ekstraksi pengetahuan untuk MindMap Pro.",
@@ -189,7 +203,7 @@ export function buildKnowledgeMessages(input: {
     "Hanya ekstrak gagasan yang didukung teks sumber. Jangan menambah fakta, nama, angka, atau hubungan yang tidak didukung.",
     "Buat hierarki topik yang ringkas dan cross-link hanya untuk hubungan yang benar-benar didukung.",
     "Setiap sourceReferences.quote harus merupakan kutipan verbatim yang persis berurutan dari teks sumber. Jangan parafrase kutipan. Jangan mengarang kutipan.",
-    "Page dan section hanya boleh diisi jika benar-benar tercantum dalam teks sumber; selain itu gunakan null.",
+    "Jangan mengeluarkan nomor halaman. Server akan menentukan nomor halaman berdasarkan rentang ekstraksi yang tervalidasi. Section hanya boleh diisi jika benar-benar tercantum dalam teks sumber; selain itu gunakan null.",
     "confidence harus berada pada rentang 0 sampai 1. Jika hubungan tidak jelas, jangan buat cross-link dan masukkan peringatan.",
     "Keluarkan JSON sesuai schema saja. Jangan menyertakan provenance; server akan menambahkannya.",
   ].join("\n");
@@ -209,7 +223,7 @@ export function buildKnowledgeMessages(input: {
 
 export async function generateKnowledgeDraft(
   config: AIKnowledgeConfig,
-  input: { sourceText: string; extractionMethod: "text" | "manual"; sourceId: string },
+  input: { sourceText: string; extractionMethod: "text" | "ocr" | "manual"; sourceId: string; pageSpans?: SourcePageSpan[] },
 ): Promise<AIProviderResult> {
   if (!input.sourceText.trim() || input.sourceText.length > AI_PROVIDER_LIMITS.maxSourceCharacters) {
     throw new AIProviderError("Teks sumber kosong atau melewati batas 50.000 karakter.", "AI_INVALID_OUTPUT", 422);
@@ -276,7 +290,7 @@ export async function generateKnowledgeDraft(
       extractionMethod: input.extractionMethod,
       provider: "vercel-ai-gateway",
       model: actualModel,
-    });
+    }, input.pageSpans);
 
     return {
       draft,
