@@ -136,3 +136,8 @@ Migration `20261229090014_mindmap_signup_intent_lease_recovery.sql` separates th
 ## PostgREST access boundary
 
 The private routines in `mindmap_private` are not part of the exposed Supabase API schema. Migration `20261229090015_mindmap_signup_rpc_api_bridge.sql` adds narrow `mindmap`-schema SECURITY DEFINER wrappers for the signup intent and outbox lifecycle, with EXECUTE granted only to `service_role`. The private schema remains unexposed. Regression coverage is in `supabase/tests/016_signup_rpc_api_bridge.test.sql` and awaits CI.
+
+
+## Concrete server adapter checkpoint
+
+The branch now includes `lib/server/signup-adapters.ts`, a server-only adapter for durable intent claim, trusted Auth identity creation/recovery, and atomic confirmation-outbox enqueue. It uses separate HMAC digests for intent email and request idempotency keys, stores only a SHA-256 digest of the lease token, validates trusted app metadata before resuming an existing Auth identity, and fails closed when identity ownership cannot be proven. The adapter deliberately accepts a client fingerprint only as an injected value; it does not parse browser-supplied forwarding headers. The signup HTTP route remains absent and no email is sent from this request-side adapter. Adapter tests are in `tests/signup-adapters.test.ts`; CI is pending.
