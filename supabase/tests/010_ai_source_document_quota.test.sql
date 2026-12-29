@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(7);
+select plan(9);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 values
@@ -21,9 +21,9 @@ select set_config('request.jwt.claim.sub','aaaaaaaa-4444-4444-8444-444444444444'
 select lives_ok($$
   select public.reserve_ai_source_document_request(
     'cccccccc-6666-4666-8666-666666666666',
-    'document-quota-0001', 1000000, '.txt'
+    'document-quota-0001', 1000, '.txt'
   );
-$$,'authorized workspace editor can reserve document extraction');
+$$,'authorized workspace editor can reserve text extraction');
 
 select throws_ok($$
   select public.reserve_ai_source_document_request(
@@ -33,21 +33,42 @@ select throws_ok($$
 $$,'23505','AI_SOURCE_DOCUMENT_DUPLICATE','document extraction idempotency key cannot be reused');
 
 select lives_ok($$
+  select public.reserve_ai_source_document_request(
+    'cccccccc-6666-4666-8666-666666666666',
+    'document-pdf-0001', 5000000, '.pdf'
+  );
+$$,'authorized editor can reserve a PDF at the five-megabyte per-file limit');
+
+select throws_ok($$
+  select public.reserve_ai_source_document_request(
+    'cccccccc-6666-4666-8666-666666666666',
+    'document-pdf-too-large', 5000001, '.pdf'
+  );
+$$,'22023','INVALID_SOURCE_DOCUMENT_REQUEST','PDF larger than five megabytes is rejected');
+
+select throws_ok($$
+  select public.reserve_ai_source_document_request(
+    'cccccccc-6666-4666-8666-666666666666',
+    'document-invalid-extension', 100, '.exe'
+  );
+$$,'22023','INVALID_SOURCE_DOCUMENT_REQUEST','unsupported extension is rejected by the database boundary');
+
+select lives_ok($$
   do $block$
   declare
     v_index integer;
   begin
-    for v_index in 2..10 loop
+    for v_index in 3..10 loop
       perform public.reserve_ai_source_document_request(
         'cccccccc-6666-4666-8666-666666666666',
         'document-quota-' || lpad(v_index::text, 4, '0'),
-        1000000,
+        500000,
         '.csv'
       );
     end loop;
   end
   $block$;
-$$,'daily quota allows ten one-megabyte documents');
+$$,'daily quota permits ten documents within the ten-megabyte aggregate cap');
 
 select throws_ok($$
   select public.reserve_ai_source_document_request(
@@ -55,13 +76,6 @@ select throws_ok($$
     'document-quota-0011', 1, '.txt'
   );
 $$,'P0001','AI_SOURCE_DOCUMENT_QUOTA_EXCEEDED','eleventh daily document is rejected');
-
-select throws_ok($$
-  select public.reserve_ai_source_document_request(
-    'cccccccc-6666-4666-8666-666666666666',
-    'document-quota-invalid', 100, '.pdf'
-  );
-$$,'22023','INVALID_SOURCE_DOCUMENT_REQUEST','unsupported extension is rejected by the database boundary');
 
 select set_config('request.jwt.claim.sub','bbbbbbbb-5555-4555-8555-555555555555',true);
 select throws_ok($$
