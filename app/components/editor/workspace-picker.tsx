@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { ChevronDown, Cloud, FilePlus2, FolderOpen, LoaderCircle, RefreshCw, Save } from "lucide-react";
+import { ChevronDown, FilePlus2, FolderOpen, LoaderCircle, RefreshCw, Save } from "lucide-react";
 import {
   createGraphPersistenceClient,
   GraphPersistenceError,
@@ -119,15 +119,6 @@ export function WorkspacePicker({
     }
   }, []);
 
-  useEffect(() => {
-    const requestedWorkspaceId = new URLSearchParams(window.location.search).get("workspaceId");
-    if (requestedWorkspaceId) setOpen(true);
-  }, []);
-
-  useEffect(() => {
-    if (open && authenticated === null) void loadWorkspaces();
-  }, [open, authenticated, loadWorkspaces]);
-
   async function chooseWorkspace(nextId: string) {
     setWorkspaceId(nextId);
     setMaps([]);
@@ -226,9 +217,11 @@ export function WorkspacePicker({
         aria-expanded={open}
         aria-haspopup="dialog"
         onClick={() => {
-          setOpen((value) => !value);
+          const nextOpen = !open;
+          setOpen(nextOpen);
           setError("");
           setMessage("");
+          if (nextOpen && authenticated === null) void loadWorkspaces();
         }}
       >
         <span className={styles.avatar}><FolderOpen size={16} aria-hidden="true" /></span>
