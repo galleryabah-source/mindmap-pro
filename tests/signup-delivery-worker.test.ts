@@ -188,7 +188,7 @@ describe("signup confirmation bounded batch runner", () => {
       .resolves.toMatchObject({
         processed: 1,
         outcomeRecordingFailed: 1,
-        stoppedBecause: "limit",
+        stoppedBecause: "outcome_recording_failed",
       });
     expect(claimDelivery).toHaveBeenCalledTimes(1);
   });
