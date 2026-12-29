@@ -38,7 +38,6 @@ export function AccountMenu({ email }: AccountMenuProps) {
         <Link className={styles.signIn} href="/register">Daftar</Link>
         <span className={styles.localLabel}>Mode lokal</span>
       </div>
-      </div>
     );
   }
 
