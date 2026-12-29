@@ -77,7 +77,7 @@ describe("POST /api/auth/signup", () => {
     });
     const response = await POST(oversized as never);
     expect(response.status).toBe(413);
-    expect(mocks.fingerprint).not.toHaveBeenCalled();
+    expect(mocks.fingerprint).toHaveBeenCalledOnce();
     expect(mocks.runSignup).not.toHaveBeenCalled();
   });
 
