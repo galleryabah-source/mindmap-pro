@@ -20,6 +20,7 @@ const publicClient = createClient(supabaseUrl, anonKey, {
 
 const suffix = `${Date.now()}-${Math.random().toString(16).slice(2)}`;
 const users = [];
+let workspaceId = null;
 
 async function createSession(label) {
   const email = `mindmap-${label}-${suffix}@example.test`;
@@ -90,6 +91,7 @@ try {
     throw new Error(`Could not create auth integration workspace: ${workspace.error?.message ?? "missing workspace"}`);
   }
 
+  workspaceId = workspace.data;
   const graph = {
     version: 1,
     title: "Auth API Integration Map",
@@ -136,5 +138,13 @@ try {
   console.log("PASS: owner can list its own map; a second authenticated tenant cannot enumerate or read it.");
   console.log("PASS: unauthenticated requests return 401 and cross-origin mutations return 403.");
 } finally {
-  await Promise.all(createdUserIds.map((id) => admin.auth.admin.deleteUser(id)));
+  if (workspaceId) {
+    const removedWorkspace = await admin.from("workspaces").delete().eq("id", workspaceId);
+    if (removedWorkspace.error) {
+      throw new Error(`Could not clean up auth integration workspace: ${removedWorkspace.error.message}`);
+    }
+  }
+  const cleanup = await Promise.all(createdUserIds.map((id) => admin.auth.admin.deleteUser(id)));
+  const cleanupError = cleanup.find((result) => result.error)?.error;
+  if (cleanupError) throw new Error(`Could not clean up auth integration users: ${cleanupError.message}`);
 }
