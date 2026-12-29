@@ -148,3 +148,10 @@ The branch now includes `lib/server/signup-adapters.ts`, a server-only adapter f
 The branch now includes `lib/server/signup-delivery-worker.ts`, a one-item worker orchestration boundary with injected Auth/link/provider/database dependencies. It retrieves the already-bound Auth identity, obtains a transient confirmation URL, and sends using the stable outbox ID as the provider idempotency key and the intent ID as correlation ID. Provider acceptance, definitive retryable rejection, permanent rejection, and ambiguous exceptions are classified separately. An unexpected provider exception is treated as ambiguous; a failure to persist the provider outcome returns without an in-process resend so the database lease-expiry path can move the item to `delivery_unknown`. Preparation failures are retryable because they occur before provider invocation. Regression tests are in `tests/signup-delivery-worker.test.ts`.
 
 This is orchestration only: no provider SDK, provider credentials, scheduled worker runtime, or real email delivery has been configured. Provider selection and deployment remain operator-controlled. CI validation is pending.
+
+
+## Concrete Supabase worker adapter checkpoint
+
+The branch now includes `lib/server/signup-delivery-adapters.ts`. It uses the server-only Admin client to claim one outbox item through the narrow `mindmap.claim_signup_confirmation` RPC, retrieves the bound Auth identity by ID, refuses to generate a link for an already-confirmed identity, creates a one-time Auth link, and records the classified outcome through `mindmap.finish_signup_confirmation`. Lease tokens are generated per claim and only their SHA-256 digest is sent to the database. Confirmation redirects must match the server-configured fixed `/auth/callback` URL and use HTTPS except for localhost development.
+
+The adapter accepts a provider delivery function as a dependency; no provider is selected, installed, or configured. `resolveUnknownSignupConfirmation` exposes only explicit evidence-coded reconciliation and never sends email. These adapters are not connected to a scheduled worker runtime or HTTP signup route. CI validation remains required.
