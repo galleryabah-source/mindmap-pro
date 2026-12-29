@@ -59,6 +59,7 @@ export function AIStudioPanel() {
   const [sourceExtractionMethod, setSourceExtractionMethod] = useState<"text" | "pdf-text" | "ocr" | "manual">("manual");
   const [sourcePageSpans, setSourcePageSpans] = useState<SourcePageSpan[] | null>(null);
   const [sourceProvenanceToken, setSourceProvenanceToken] = useState<string | null>(null);
+  const [ocrReviewAcknowledged, setOcrReviewAcknowledged] = useState(false);
   const [sourceDocument, setSourceDocument] = useState<NonNullable<SourceDocumentResponse["data"]>["metadata"] | null>(null);
   const sourceTextareaRef = useRef<HTMLTextAreaElement | null>(null);
 
@@ -179,6 +180,7 @@ export function AIStudioPanel() {
         setSourceDocument(provenancePayload.data.metadata);
         setSourcePageSpans(provenancePayload.data.pageSpans ?? null);
         setSourceProvenanceToken(provenancePayload.data.provenanceToken);
+        setOcrReviewAcknowledged(false);
         setDraftJson("");
         const lowConfidence = ocr.metadata.lowConfidencePages.length
           ? ` Halaman dengan confidence di bawah 75: ${ocr.metadata.lowConfidencePages.join(", ")}.`
@@ -210,6 +212,10 @@ export function AIStudioPanel() {
 
   async function generateWithAI() {
     if (!providerEnabled || !workspaceId || !sourceText.trim() || isGenerating) return;
+    if (sourceExtractionMethod === "ocr" && !ocrReviewAcknowledged) {
+      setError("Periksa dan koreksi teks OCR serta kutipan halaman, lalu centang konfirmasi sebelum Generate.");
+      return;
+    }
     setIsGenerating(true);
     setError("");
     setNotice("");
@@ -308,7 +314,7 @@ export function AIStudioPanel() {
           </select>
         </div>
         <div className={styles.generationAction}>
-          <button className={styles.generateButton} type="button" onClick={generateWithAI} disabled={!providerEnabled || !workspaceId || !sourceText.trim() || sourceText.length > aiMaxSourceCharacters || isGenerating || isExtracting}>
+          <button className={styles.generateButton} type="button" onClick={generateWithAI} disabled={!providerEnabled || !workspaceId || !sourceText.trim() || sourceText.length > aiMaxSourceCharacters || isGenerating || isExtracting || (sourceExtractionMethod === "ocr" && !ocrReviewAcknowledged)}>
             {isGenerating ? <LoaderCircle size={16} className={styles.spinner} aria-hidden="true" /> : <WandSparkles size={16} aria-hidden="true" />}
             {isGenerating ? "Menyusun draft..." : "Generate dengan AI"}
           </button>
@@ -352,8 +358,18 @@ export function AIStudioPanel() {
           {sourceDocument ? (
             <div className={styles.documentMetadata}>
               <FileText size={14} aria-hidden="true" />
-              <span>{sourceDocument.fileName} · {sourceDocument.byteSize.toLocaleString("id-ID")} byte{sourceDocument.pageCount ? ` · ${sourceDocument.pageCount} halaman` : ""}{sourceDocument.sha256 ? ` · SHA-256 ${sourceDocument.sha256.slice(0, 16)}…` : ""}{sourceDocument.averageConfidence !== undefined ? ` · OCR confidence ${sourceDocument.averageConfidence}/100` : ""}</span>
+              <span>{sourceDocument.fileName} · {sourceDocument.byteSize.toLocaleString("id-ID")} byte{sourceDocument.pageCount ? ` · ${sourceDocument.pageCount} halaman` : ""}{sourceDocument.sha256 ? ` · SHA-256 ${sourceExtractionMethod === "ocr" ? "teks OCR " : ""}${sourceDocument.sha256.slice(0, 16)}…` : ""}{sourceDocument.averageConfidence !== undefined ? ` · OCR confidence ${sourceDocument.averageConfidence}/100` : ""}{sourceDocument.lowConfidencePages?.length ? ` · confidence rendah: hlm. ${sourceDocument.lowConfidencePages.join(", ")}` : ""}</span>
             </div>
+          ) : null}
+          {sourceExtractionMethod === "ocr" ? (
+            <label className={styles.ocrReview}>
+              <input
+                type="checkbox"
+                checked={ocrReviewAcknowledged}
+                onChange={(event) => setOcrReviewAcknowledged(event.target.checked)}
+              />
+              <span>Saya sudah memeriksa dan mengoreksi teks OCR serta memastikan kutipan per halaman sesuai dokumen sumber.</span>
+            </label>
           ) : null}
           <textarea
             ref={sourceTextareaRef}
