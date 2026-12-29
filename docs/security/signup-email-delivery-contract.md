@@ -83,7 +83,7 @@ This removes the need for the previously proposed signup-intent trigger bridge f
 - Resend must use an existing pending user, enforce cooldown and rate limits, and avoid creating a duplicate Auth user.
 - Expired or replayed confirmation links must fail safely and offer a throttled resend path.
 - Concurrent signup requests for the same normalized email must resolve deterministically using database uniqueness and atomic claim operations.
-- If Auth identity creation succeeds but the request process stops before recording the returned ID, the preferred recovery candidate is a MindMap-only Auth trigger that binds a server-provided intent UUID and matching HMAC digest inside the Auth insert transaction. This candidate is documented in `signup-auth-intent-atomic-binding.md` but is not implemented or proven yet. Do not rely on an unverified Admin email-search strategy. If no durable binding proves ownership, stop for manual review.
+- If Auth identity creation succeeds but the request process stops before recording the returned ID, the preferred recovery candidate is a MindMap-only Auth trigger that binds a server-provided intent UUID and matching HMAC digest inside the Auth insert transaction. The first implementation is in `20261229090012_mindmap_signup_intent_binding.sql` and is covered by `013_signup_intent_binding.test.sql`; validation is pending. Do not treat it as proven until isolated local Supabase tests pass. Do not rely on an unverified Admin email-search strategy. If no durable binding proves ownership, stop for manual review.
 - Provider acceptance followed by database acknowledgement failure must not trigger an unsafe duplicate send.
 - A confirmed account must not be downgraded or have its app metadata overwritten by a resend.
 
