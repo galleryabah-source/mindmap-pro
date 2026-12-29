@@ -91,7 +91,7 @@ export async function POST(request: Request) {
     form = await readBoundedFormData(request);
   } catch (cause) {
     if (cause instanceof Error && cause.message === "PAYLOAD_TOO_LARGE") {
-      return graphProblemResponse(413, "PAYLOAD_TOO_LARGE", "Ukuran permintaan unggah melebihi batas 1 MB plus metadata multipart.");
+      return graphProblemResponse(413, "PAYLOAD_TOO_LARGE", "Ukuran permintaan unggah melebihi batas 4 MB plus metadata multipart.");
     }
     return graphProblemResponse(400, "INVALID_MULTIPART", "Form unggahan tidak dapat dibaca.");
   }
