@@ -65,6 +65,28 @@ describe("AI knowledge draft validation", () => {
     });
   });
 
+  it("validates page spans and derives citation page from exact character offsets", () => {
+    const pageSource = "Tujuan halaman satu.\fRisiko halaman dua.";
+    const secondQuote = "Risiko halaman dua.";
+    const start = pageSource.indexOf(secondQuote);
+    const draft = validDraft();
+    draft.topics[0].sourceReferences[0] = {
+      start,
+      end: start + secondQuote.length,
+      quote: secondQuote,
+    };
+    const pageSpans = [
+      { page: 1, start: 0, end: "Tujuan halaman satu.".length },
+      { page: 2, start: pageSource.indexOf("Risiko"), end: pageSource.length },
+    ];
+    const validated = validateKnowledgeDraft(draft, pageSource, pageSpans);
+    expect(validated.topics[0].sourceReferences[0].page).toBe(2);
+    expect(() => validateKnowledgeDraft(draft, pageSource, [
+      { page: 1, start: 0, end: pageSource.length },
+      { page: 2, start: 5, end: pageSource.length },
+    ])).toThrow(/rentang halaman/i);
+  });
+
   it("rejects fabricated or mismatched source quotations", () => {
     const draft = validDraft();
     draft.topics[0].sourceReferences[0].quote = "kutipan yang tidak ada";
