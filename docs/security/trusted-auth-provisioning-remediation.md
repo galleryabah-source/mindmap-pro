@@ -55,3 +55,12 @@ The Auth table column is named `raw_app_meta_data` in `auth.users`. The trigger 
 The existing callback route now accepts Supabase's email token-hash confirmation format in addition to the existing PKCE `code` callback. It verifies the hash through the cookie-aware SSR client, redirects only to a same-origin dashboard/login path, and removes query parameters (including the one-time token) from the redirect URL.
 
 This is callback compatibility groundwork only. It does not provision trusted app metadata, send confirmation email, or prove the complete signup lifecycle. The confirmation email template and delivery configuration still require an approved operational email path and end-to-end testing.
+
+## Supabase contract verification (29 Dec 2026)
+
+The official Supabase Auth documentation confirms the signup confirmation template's token-hash URL uses `type=email`, and the server-side callback calls `verifyOtp({ token_hash, type: 'email' })`. The callback's accepted type is intentionally fixed to `email`; it does not trust an arbitrary caller-supplied OTP type. The official Next.js tutorial confirms this pattern stores the resulting session through the cookie-aware SSR client.
+
+The official Admin API reference describes `generateLink({ type: 'signup' })` as generating a link/OTP for a custom email provider. It does not send the email. Therefore the custom delivery adapter remains a hard release dependency. Sources:
+- https://supabase.com/docs/guides/auth/auth-email-templates
+- https://supabase.com/docs/guides/getting-started/tutorials/with-nextjs
+- https://supabase.com/docs/reference/javascript/auth-admin-generatelink
