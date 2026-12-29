@@ -1,0 +1,75 @@
+# MindMap Pro signup and email delivery contract
+
+## Status
+
+Design contract only. This document does not enable signup, configure a mail provider, create Auth users, or change hosted Supabase settings. The production signup route must remain disabled until the release gates below are implemented and verified.
+
+## Trust boundary
+
+1. The browser submits only email, password, and a same-origin return target. It cannot choose an application context, role, tenant, or redirect host.
+2. A server route validates and normalizes input, applies abuse controls, and uses the server-only Supabase Admin client.
+3. The server assigns `app_metadata.app_context = "mindmap-pro"` during user creation. Client-writable `user_metadata` is never trusted for provisioning or authorization.
+4. Email confirmation remains required. Do not auto-confirm users.
+5. The server sends the confirmation link through a server-side delivery adapter. The service-role key and email-provider credentials never reach the browser.
+6. The callback verifies a fixed email confirmation token type, establishes the cookie-aware session, and redirects only to an allow-listed same-origin destination.
+
+## Provider-neutral delivery adapter
+
+The application layer should depend on a narrow interface, not a specific email vendor:
+
+- Input: recipient email, confirmation URL, locale, and a correlation ID.
+- Output: accepted/rejected result and provider message ID when available.
+- Errors: classified as transient, permanent, or configuration failure; never include credentials, confirmation URLs, tokens, or message bodies in logs.
+- Timeout: bounded; no unbounded request waiting.
+- Retries: only transient failures, with bounded attempts and idempotency/correlation key where supported.
+- Observability: record outcome, latency, provider identifier, and correlation ID; never record secrets or token-bearing URLs.
+
+The provider adapter must be configured on the server. A missing or invalid configuration fails closed and must not report that an email was sent. Provider choice and credentials are intentionally unspecified.
+
+## Signup lifecycle
+
+1. Validate request size, email syntax, password policy, CSRF/origin expectations, and redirect allow-list.
+2. Apply per-IP and per-email throttling, plus a global abuse budget. Avoid revealing whether an email address already exists.
+3. Create the Auth user with email confirmation pending and trusted app metadata set server-side.
+4. Generate the confirmation link using the supported Supabase Admin API.
+5. Deliver the link through the adapter.
+6. If delivery fails after user creation, return a generic response and record a recoverable pending-delivery state. Do not create a second user on retry. Provide a separately throttled resend operation.
+7. Confirmation callback verifies the token hash with the fixed email token type and creates the cookie-aware session.
+8. Redirect only to a safe same-origin route. Remove token material from the final URL.
+
+## Duplicate, resend, and recovery behavior
+
+- Duplicate signup attempts must not disclose account existence.
+- Resend must use an existing pending user, enforce cooldown and rate limits, and avoid creating a duplicate Auth user.
+- Expired or replayed confirmation links must fail safely and offer a throttled resend path.
+- Concurrent signup attempts for the same normalized email must resolve deterministically; rely on Auth uniqueness and handle conflict responses without leaking account state.
+- A delivery failure must not be interpreted as successful confirmation.
+- A confirmed account must not be downgraded or have its app metadata overwritten by a resend.
+
+## Required automated tests
+
+- Missing delivery configuration fails closed.
+- Successful server-side creation sets trusted app metadata and does not auto-confirm.
+- Browser-supplied app context, role, tenant, or redirect cannot override server policy.
+- Delivery success and all classified failure modes.
+- No duplicate user on retry or resend.
+- Rate limits and generic duplicate responses.
+- Concurrent signup requests.
+- Valid, expired, malformed, and replayed confirmation tokens.
+- Safe same-origin redirect and token removal.
+- No secret, token, confirmation URL, or password appears in logs or API responses.
+- End-to-end test uses a deterministic fake delivery adapter and a real isolated Supabase Auth stack.
+
+## Release gates
+
+- Provider adapter implemented and provider selected/configured by an authorized operator.
+- Server signup and resend routes implemented with abuse controls.
+- End-to-end lifecycle tests pass against isolated Supabase.
+- Security review confirms service-role key is server-only and app metadata is assigned only server-side.
+- The existing browser signup is removed or safely migrated before the trusted-metadata trigger migration is applied.
+- Cloudflare build/deployment failure is understood and resolved independently.
+- Production migration, environment changes, and deployment require explicit approval.
+
+## Current boundary
+
+The existing browser signup is still active. The Admin client factory is groundwork only. Do not merge or apply the trigger migration to the shared production Supabase project based on this design document.
