@@ -81,3 +81,29 @@ Alternative designs must be evaluated against the same constraints. Do not switc
 - Supabase signUp / PKCE: https://supabase.com/docs/reference/javascript/auth-signup
 - Supabase user metadata guidance: https://supabase.com/docs/guides/auth/managing-user-data
 - Supabase email templates and token-hash verification: https://supabase.com/docs/guides/auth/auth-email-templates
+
+
+## CI evidence review — coverage gap
+
+The current CI run is green, but its Auth coverage must not be interpreted as proof of the provisioning trust boundary:
+
+- `scripts/test-authenticated-graph-api.mjs` creates users with the local Admin API and `email_confirm: true`. It tests authenticated graph API behavior, not public email signup or confirmation-link delivery.
+- `supabase/tests/011_shared_auth_app_context.test.sql` inserts rows directly into `auth.users` inside a pgTAP transaction. It proves the trigger's current branch behavior for a supplied metadata value, but it does not prove that the value is trustworthy or that the public signup flow is safe.
+- The test's expected result for a user row carrying `raw_user_meta_data.app_context = 'mindmap-pro'` is zero POS profiles. Since that same field is supplied by the browser signup, the test currently locks in the routing behavior without testing who controls the routing input.
+- Neither test exercises unconfirmed Admin-created users, local email delivery, confirmation-link consumption, PKCE exchange, resend, expiration, or duplicate/concurrent signup.
+
+Therefore the green CI result establishes schema, RLS, graph API, concurrency, and dependency checks; it does not close the shared Auth provisioning finding. A dedicated local Auth lifecycle experiment is still a mandatory release gate. Do not mark this issue fixed based on the existing CI jobs.
+
+## Next experiment execution protocol
+
+Run only against the ephemeral Supabase stack started by CI or a disposable local stack. Do not link the CLI to the hosted Gallery Abah project.
+
+1. Record the local Auth version, Supabase CLI version, and installed `@supabase/supabase-js` version from the test environment.
+2. Create one user through public `signUp()` with the MindMap marker and one without it, using email confirmations enabled. Record whether either receives a session before confirmation and inspect the trigger side effects in a disposable `public.user_profiles` fixture.
+3. Create a separate unconfirmed user through Admin `createUser()` with trusted `app_metadata`; verify the metadata is present at the first database-trigger observation, and confirm whether any supported email delivery/link flow can complete without duplicate creation or forced confirmation.
+4. Attempt the documented `generateLink({ type: 'signup', ... })` path for the already-created identity. Record the exact result and whether a usable confirmation link is delivered. Do not assume success from API acceptance alone.
+5. Complete the delivered link using the supported callback flow. Verify the resulting session, token handling, redirect allowlist, and replay/expiry behavior.
+6. Repeat with forged user metadata and confirm that it cannot change trusted routing. Verify legacy Gallery Abah signup behavior remains unchanged.
+7. Capture sanitized assertions and logs only; never persist access tokens, refresh tokens, service-role keys, or email confirmation tokens in CI artifacts.
+
+If the Admin-created-user flow cannot preserve a supported email-confirmation lifecycle, evaluate an alternative server-mediated design rather than auto-confirming accounts or weakening the existing confirmation policy.
