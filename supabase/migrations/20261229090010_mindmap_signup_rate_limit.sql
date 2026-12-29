@@ -42,6 +42,10 @@ begin
     raise exception 'INVALID_SIGNUP_RATE_LIMIT_KEY' using errcode = '22023';
   end if;
 
+  -- Retain only the current and previous hourly windows; the indexed delete bounds storage growth.
+  delete from mindmap.signup_rate_limit_buckets
+  where window_started_at < v_window - interval '1 hour';
+
   -- Acquire locks in deterministic order to avoid deadlocks across concurrent signup requests.
   for v_item in
     select dimension, key_hash
@@ -67,23 +71,23 @@ begin
     updated_at = now()
   returning hit_count into v_email_count;
 
-  insert into mindmap.signup_rate_limit_buckets
+  insert into mindmap.signup_rate_limit_buckets as bucket
     (dimension, key_hash, window_started_at, hit_count)
   values
     ('network', p_network_hash, v_window, 1)
   on conflict (dimension, key_hash, window_started_at)
   do update set
-    hit_count = least(mindmap.signup_rate_limit_buckets.hit_count + 1, 21),
+    hit_count = least(bucket.hit_count + 1, 21),
     updated_at = now()
   returning hit_count into v_network_count;
 
-  insert into mindmap.signup_rate_limit_buckets
+  insert into mindmap.signup_rate_limit_buckets as bucket
     (dimension, key_hash, window_started_at, hit_count)
   values
     ('global', p_global_hash, v_window, 1)
   on conflict (dimension, key_hash, window_started_at)
   do update set
-    hit_count = least(mindmap.signup_rate_limit_buckets.hit_count + 1, 1001),
+    hit_count = least(bucket.hit_count + 1, 1001),
     updated_at = now()
   returning hit_count into v_global_count;
 
