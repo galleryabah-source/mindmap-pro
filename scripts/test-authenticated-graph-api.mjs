@@ -185,10 +185,23 @@ try {
   console.log("PASS: unauthenticated requests return 401 and cross-origin mutations return 403.");
 } finally {
   if (workspaceId) {
+    // Remove graph records first because their created_by foreign keys intentionally
+    // restrict Auth-user deletion. Cascades then remove topics, edges, revisions and audit rows.
+    const removedMaps = await admin.from("maps").delete().eq("workspace_id", workspaceId);
+    if (removedMaps.error) {
+      throw new Error(`Could not clean up auth integration maps: ${removedMaps.error.message}`);
+    }
     const removedWorkspace = await admin.from("workspaces").delete().eq("id", workspaceId);
     if (removedWorkspace.error) {
       throw new Error(`Could not clean up auth integration workspace: ${removedWorkspace.error.message}`);
     }
+  }
+  const removedRequests = await admin
+    .from("graph_mutation_requests")
+    .delete()
+    .in("actor_user_id", createdUserIds);
+  if (removedRequests.error) {
+    throw new Error(`Could not clean up auth integration mutation requests: ${removedRequests.error.message}`);
   }
   const cleanup = await Promise.all(createdUserIds.map((id) => admin.auth.admin.deleteUser(id)));
   const cleanupError = cleanup.find((result) => result.error)?.error;
