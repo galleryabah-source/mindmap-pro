@@ -160,3 +160,8 @@ The adapter accepts a provider delivery function as a dependency; no provider is
 ## Bounded worker invocation
 
 The worker module also exposes `processSignupConfirmationBatch` for a scheduler or container invocation. It requires an integer batch limit from 1 through 50, stops when the queue is empty, and stops immediately if an outcome cannot be persisted. It does not schedule itself, create an HTTP endpoint, or select a provider. The fixed callback URL is configured through the server-only `MINDMAP_AUTH_CONFIRMATION_REDIRECT_URL` environment variable and is restricted to `/auth/callback`.
+
+
+### Retry-exhaustion reconciliation guard
+
+An outbox item at the maximum of 12 attempts must not return to `pending`, even when provider evidence says the previous attempt was not accepted. Reconciliation instead moves the item to `manual_review`. This preserves the database invariant that pending work has retry capacity remaining and prevents an operator action from bypassing the retry ceiling.
