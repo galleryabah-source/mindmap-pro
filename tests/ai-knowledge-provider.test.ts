@@ -82,9 +82,9 @@ describe("server-side AI provider adapter", () => {
   });
 
   it("enforces fixed server-side source, output and daily request ceilings", () => {
-    expect(AI_PROVIDER_LIMITS.maxSourceCharacters).toBe(200000);
-    expect(AI_PROVIDER_LIMITS.maxOutputTokens).toBe(6000);
-    expect(AI_PROVIDER_LIMITS.maxRequestsPerJakartaDay).toBe(3);
-    expect(AI_PROVIDER_LIMITS.maxSourceCharactersPerJakartaDay).toBe(300000);
+    expect(AI_PROVIDER_LIMITS.maxSourceCharacters).toBe(50000);
+    expect(AI_PROVIDER_LIMITS.maxOutputTokens).toBe(4000);
+    expect(AI_PROVIDER_LIMITS.maxRequestsPerJakartaDay).toBe(2);
+    expect(AI_PROVIDER_LIMITS.maxSourceCharactersPerJakartaDay).toBe(100000);
   });
 });
