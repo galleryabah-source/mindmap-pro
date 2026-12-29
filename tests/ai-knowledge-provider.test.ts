@@ -113,7 +113,8 @@ describe("server-side AI provider adapter", () => {
       draft.topics[0].sourceReferences[0].end,
     )).toBe(unicodeQuote);
   });
-\n  it("enforces fixed server-side source, output and daily request ceilings", () => {
+
+  it("enforces fixed server-side source, output and daily request ceilings", () => {
     expect(AI_PROVIDER_LIMITS.maxSourceCharacters).toBe(50000);
     expect(AI_PROVIDER_LIMITS.maxOutputTokens).toBe(4000);
     expect(AI_PROVIDER_LIMITS.maxRequestsPerJakartaDay).toBe(2);
