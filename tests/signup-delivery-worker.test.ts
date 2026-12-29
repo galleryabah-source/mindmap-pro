@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   processNextSignupConfirmation,
+  processSignupConfirmationBatch,
   type SignupDeliveryWorkerDependencies,
 } from "@/lib/server/signup-delivery-worker";
 
@@ -129,5 +130,66 @@ describe("signup confirmation delivery worker", () => {
     expect(deps.recordOutcome).toHaveBeenCalledWith(expect.objectContaining({
       outcome: { kind: "retryable", failureCode: "CONFIRMATION_PREPARATION_FAILED", retryAfterSeconds: 60 },
     }));
+  });
+});
+
+
+describe("signup confirmation bounded batch runner", () => {
+  it("rejects unsafe batch limits", async () => {
+    const deps = makeDependencies();
+    await expect(processSignupConfirmationBatch(deps, "https://app.example.test/auth/callback", 0))
+      .rejects.toThrow("Signup delivery batch size must be an integer between 1 and 50.");
+    await expect(processSignupConfirmationBatch(deps, "https://app.example.test/auth/callback", 51))
+      .rejects.toThrow("Signup delivery batch size must be an integer between 1 and 50.");
+    expect(deps.claimDelivery).not.toHaveBeenCalled();
+  });
+
+  it("stops at an empty queue and reports bounded outcomes", async () => {
+    const claimDelivery = vi.fn()
+      .mockResolvedValueOnce({
+        kind: "claimed",
+        outboxId: "outbox-1",
+        intentId: "intent-1",
+        authUserId: "auth-user-1",
+        leaseToken: "lease-secret",
+        attempt: 1,
+      })
+      .mockResolvedValueOnce({ kind: "empty" });
+    const deps = makeDependencies({ claimDelivery });
+
+    await expect(processSignupConfirmationBatch(deps, "https://app.example.test/auth/callback", 5))
+      .resolves.toEqual({
+        processed: 1,
+        sent: 1,
+        retryScheduled: 0,
+        failedPermanent: 0,
+        deliveryUnknown: 0,
+        outcomeRecordingFailed: 0,
+        stoppedBecause: "empty",
+      });
+    expect(claimDelivery).toHaveBeenCalledTimes(2);
+  });
+
+  it("stops immediately when recording an outcome fails", async () => {
+    const claimDelivery = vi.fn().mockResolvedValue({
+      kind: "claimed",
+      outboxId: "outbox-1",
+      intentId: "intent-1",
+      authUserId: "auth-user-1",
+      leaseToken: "lease-secret",
+      attempt: 1,
+    });
+    const deps = makeDependencies({
+      claimDelivery,
+      recordOutcome: vi.fn().mockRejectedValue(new Error("database unavailable")),
+    });
+
+    await expect(processSignupConfirmationBatch(deps, "https://app.example.test/auth/callback", 5))
+      .resolves.toMatchObject({
+        processed: 1,
+        outcomeRecordingFailed: 1,
+        stoppedBecause: "limit",
+      });
+    expect(claimDelivery).toHaveBeenCalledTimes(1);
   });
 });
