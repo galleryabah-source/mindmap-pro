@@ -45,7 +45,7 @@ Before using the `supabase-js` `.from()` and `.rpc()` calls, add `mindmap` to th
 - Keep `mindmap_private` outside the Data API exposed-schema list.
 
 ## Validation
-A pgTAP suite lives at `supabase/tests/001_schema_security.test.sql` and related test files. The exact-head CI workflow has passed isolated Supabase migrations, pgTAP schema/security checks, authenticated API integration and two-session graph-save concurrency tests. These results do not replace backup verification, hosted configuration review, or browser UAT.
+A pgTAP suite lives at `supabase/tests/001_schema_security.test.sql` and related test files. The commit immediately preceding the latest README alignment change passed isolated Supabase migrations, pgTAP schema/security checks, authenticated API integration and two-session graph-save concurrency tests. CI for the current branch head must complete successfully before this revision can be treated as validated. CI results do not replace backup verification, hosted configuration review, or browser UAT.
 
 ## Apply checklist
 1. Confirm a recent backup/PITR recovery point for the Gallery Abah project and verify project ref `dwgmvwgzyzlvflrubiax`.
