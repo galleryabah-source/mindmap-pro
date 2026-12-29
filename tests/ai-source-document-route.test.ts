@@ -42,18 +42,18 @@ function makeSinglePagePdf(text: string): Uint8Array {
     "<< /Type /Pages /Kids [4 0 R] /Count 1 >>",
     "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
     "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 5 0 R >>",
-    `<< /Length ${stream.length} >>\\nstream\\n${stream}\\nendstream`,
+    `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`,
   ];
-  let pdf = "%PDF-1.7\\n%-----\\n";
+  let pdf = "%PDF-1.7\n%-----\n";
   const offsets = [0];
   objects.forEach((object, index) => {
     offsets.push(new TextEncoder().encode(pdf).length);
-    pdf += `${index + 1} 0 obj\\n${object}\\nendobj\\n`;
+    pdf += `${index + 1} 0 obj\n${object}\nendobj\n`;
   });
   const xref = new TextEncoder().encode(pdf).length;
-  pdf += `xref\\n0 6\\n0000000000 65535 f \\n`;
-  for (const offset of offsets.slice(1)) pdf += `${String(offset).padStart(10, "0")} 00000 n \\n`;
-  pdf += `trailer\\n<< /Size 6 /Root 1 0 R >>\\nstartxref\\n${xref}\\n%%EOF\\n`;
+  pdf += `xref\n0 6\n0000000000 65535 f \n`;
+  for (const offset of offsets.slice(1)) pdf += `${String(offset).padStart(10, "0")} 00000 n \n`;
+  pdf += `trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
   return new TextEncoder().encode(pdf);
 }
 
