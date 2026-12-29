@@ -356,7 +356,7 @@ export function WorkspacePicker({
                       {revisions.length === 0 ? <p className={styles.state}>Belum ada riwayat revisi.</p> : revisions.map((item) => (
                         <div className={styles.revisionItem} key={item.revision}>
                           <div><strong>Revisi {item.revision}</strong><small>{new Date(item.created_at).toLocaleString("id-ID")} · {item.note || "Tanpa catatan"}</small></div>
-                          {item.revision === activeMap.revision ? <span className={styles.currentRevision}>Aktif</span> : (
+                          {item.revision === activeMap?.revision ? <span className={styles.currentRevision}>Aktif</span> : (
                             <button type="button" className={styles.restoreButton} onClick={() => void restoreRevision(item.revision)} disabled={busy} aria-label={`Pulihkan revisi ${item.revision}`}><RotateCcw size={13} /> Pulihkan</button>
                           )}
                         </div>
