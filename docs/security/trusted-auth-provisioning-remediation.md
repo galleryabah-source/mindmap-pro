@@ -73,4 +73,4 @@ Added `tests/auth-callback.test.ts` to cover:
 - Preservation of the existing PKCE code exchange.
 - Failed/expired token handling with a same-origin login redirect.
 
-These tests are part of the repository's existing Vitest glob (`tests/**/*.test.ts`). Exact-head CI is required to establish that they pass; the commit containing them has not yet completed CI.
+These tests are part of the repository's existing Vitest glob (`tests/**/*.test.ts`). The commit containing them (`aa85bc1e924f9d3f32c4a850b71c39bcf74f5d31`) passed both push-triggered and pull-request-triggered CI, including lint, typecheck, unit tests, production build, dependency audit, pgTAP, authenticated Graph API tenant-isolation integration, and independent two-session graph-save concurrency. This validates the callback unit coverage and existing integration gates; it does not establish a real email-provider delivery lifecycle.
