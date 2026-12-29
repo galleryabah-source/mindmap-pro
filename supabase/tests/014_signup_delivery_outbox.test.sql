@@ -41,12 +41,14 @@ select is(
   mindmap_private.claim_signup_confirmation(repeat('a',64),120)->>'auth_user_id',
   '40000000-0000-4000-8000-000000000001','worker claim returns the exact bound Auth identity'
 );
+reset role;
 select is(
   (select auth_user_id::text from mindmap_private.signup_intents
    where id='30000000-0000-4000-8000-000000000001'),
   '40000000-0000-4000-8000-000000000001',
   'claimed outbox is linked to the expected Auth identity'
 );
+set local role service_role;
 select throws_ok($$
   select mindmap_private.finish_signup_confirmation(
     '50000000-0000-4000-8000-000000000001',repeat('b',64),'accepted',null,null,60
