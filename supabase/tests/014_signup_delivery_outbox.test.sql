@@ -23,9 +23,9 @@ values
   ('40000000-0000-4000-8000-000000000001','authenticated','authenticated','outbox-one@example.test','','{}'::jsonb,'{}'::jsonb,now(),now()),
   ('40000000-0000-4000-8000-000000000002','authenticated','authenticated','outbox-two@example.test','','{}'::jsonb,'{}'::jsonb,now(),now());
 
-update mindmap_private.signup_intents set auth_user_id='40000000-0000-4000-8000-000000000001',state='identity_created'
+update mindmap_private.signup_intents set auth_user_id='40000000-0000-4000-8000-000000000001',state='identity_created',lease_expires_at=now()+interval '5 minutes'
 where id='30000000-0000-4000-8000-000000000001';
-update mindmap_private.signup_intents set auth_user_id='40000000-0000-4000-8000-000000000002',state='identity_created'
+update mindmap_private.signup_intents set auth_user_id='40000000-0000-4000-8000-000000000002',state='identity_created',lease_expires_at=now()+interval '5 minutes'
 where id='30000000-0000-4000-8000-000000000002';
 
 set local role service_role;
