@@ -74,3 +74,21 @@ Maintain a versioned corpus covering long documents, multilingual text, tables, 
 - Automatic editor mutation or auto-acceptance.
 - Automatic retries or background generation.
 - Guaranteed monetary budget enforcement until provider pricing and account-level budget controls are configured.
+
+## Text document ingestion (UI-03K)
+
+The authenticated `POST /api/ai/source-document` route accepts one multipart file and returns extracted text plus provenance metadata. It does not store the uploaded file or extracted text.
+
+Supported formats are deliberately limited to UTF-8 `.txt`, `.md`, `.markdown`, `.csv`, and `.tsv`:
+- Maximum file size: 1,000,000 bytes.
+- Maximum decoded text: 200,000 JavaScript UTF-16 code units.
+- MIME type must match the allowlist for the filename extension.
+- UTF-8 decoding is fatal; malformed encodings, NUL/control bytes, empty files, and binary-looking payloads are rejected.
+- The server computes SHA-256 from the uploaded bytes and returns the sanitized filename, MIME type, byte size and character count.
+- Same-origin mutation and authenticated Supabase session are required.
+- Responses are private and non-cacheable.
+- The original line endings and decoded text are retained so citation offsets are computed against exactly the text displayed to the user.
+
+The browser may explicitly upload one supported file. After extraction, the user can review/edit the text. Editing switches provenance method to manual input. Source text is sent to the AI provider only after the separate Generate action, and only if the server-side feature flag is enabled.
+
+PDF, DOCX, OCR, archive extraction, macros, embedded objects, cloud storage and background processing are not part of this phase. Do not treat a renamed PDF or binary document as text. A later PDF/OCR phase requires isolated parser execution, decompression limits, malware scanning policy, page-count limits, extraction confidence and page-level citation mapping.
