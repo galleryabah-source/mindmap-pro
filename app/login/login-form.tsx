@@ -23,9 +23,18 @@ export function LoginForm({ initialMode = "sign-in", authConfigured = true }: { 
       setError("Login dan pendaftaran belum diaktifkan. Administrator perlu menghubungkan project Supabase MindMap Pro terlebih dahulu.");
       return;
     }
-    setBusy(true);
     setMessage("");
     setError("");
+
+    // The trusted server-side signup endpoint and verified proxy identity
+    // adapter are not enabled yet. Never fall back to client-controlled
+    // user_metadata for MindMap provisioning.
+    if (mode === "sign-up") {
+      setError("Pendaftaran cloud sementara ditutup sampai jalur signup server-side dan verifikasi keamanan selesai. Silakan gunakan akun yang sudah tersedia untuk masuk.");
+      return;
+    }
+
+    setBusy(true);
 
     try {
       const supabase = createClient();
@@ -40,22 +49,8 @@ export function LoginForm({ initialMode = "sign-in", authConfigured = true }: { 
         return;
       }
 
-      const { data, error: authError } = await supabase.auth.signUp({
-        email: email.trim(),
-        password,
-        options: {
-          data: { app_context: "mindmap-pro" },
-          emailRedirectTo: new URL("/auth/callback", window.location.origin).toString(),
-        },
-      });
-      if (authError) throw authError;
-
-      if (data.session) {
-        router.replace("/dashboard");
-        router.refresh();
-        return;
-      }
-      setMessage("Pendaftaran diterima. Periksa email untuk mengonfirmasi akun sebelum masuk.");
+      // Signup is intentionally server-only and remains disabled until the
+      // trusted signup route and proxy adapter pass their security gates.
     } catch (cause) {
       setError(cause instanceof Error
         ? cause.message
@@ -100,7 +95,12 @@ export function LoginForm({ initialMode = "sign-in", authConfigured = true }: { 
           {error ? <p className={styles.error} role="alert">{error}</p> : null}
           {message ? <p className={styles.message} role="status">{message}</p> : null}
           {!authConfigured ? <p className={styles.error} role="alert">Autentikasi cloud belum dikonfigurasi. Editor lokal tetap dapat digunakan, tetapi akun dan workspace cloud belum bisa dibuat.</p> : null}
-          <button className={styles.submit} type="submit" disabled={busy || !authConfigured}>
+          {mode === "sign-up" ? (
+            <p className={styles.error} role="status">
+              Pendaftaran cloud sementara dinonaktifkan selama penguatan keamanan autentikasi.
+            </p>
+          ) : null}
+          <button className={styles.submit} type="submit" disabled={busy || !authConfigured || mode === "sign-up"}>
             {busy ? "Memproses…" : mode === "sign-in" ? "Masuk" : "Daftar"}
           </button>
         </form>

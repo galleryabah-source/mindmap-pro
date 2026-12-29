@@ -1,0 +1,14 @@
+name = "mindmap-pro-trusted-ingress"
+main = "./mindmap-proxy-worker.mjs"
+compatibility_date = "2026-12-29"
+workers_dev = false
+
+# Copy this file to wrangler.toml only after replacing both example hosts.
+# Do not add a public route until the origin access restriction is verified.
+[vars]
+MINDMAP_PUBLIC_HOST = "mindmap.example.com"
+MINDMAP_ORIGIN = "https://origin.internal.example.net"
+
+# Set the HMAC secret interactively with:
+#   npx wrangler secret put CLOUDFLARE_PROXY_HMAC_SECRET
+# Never place the secret in this file or commit it.

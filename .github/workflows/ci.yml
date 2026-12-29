@@ -33,7 +33,14 @@ jobs:
       - name: Start isolated local Supabase stack
         run: |
           if ! supabase start > /tmp/mindmap-supabase-start.log 2>&1; then
-            echo "Supabase local stack failed to start. Raw output is intentionally suppressed because it may contain ephemeral local credentials."
+            echo "Supabase local stack failed to start. Showing sanitized diagnostics (JWTs, passwords, and credential URLs are redacted)."
+            if [[ -f /tmp/mindmap-supabase-start.log ]]; then
+              tail -n 160 /tmp/mindmap-supabase-start.log \
+                | sed -E \
+                    -e 's#eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+#[REDACTED_JWT]#g' \
+                    -e 's#(postgres(ql)?://[^:/ ]+:)[^@/ ]+@#\1[REDACTED]@#g' \
+                    -e 's#((PASSWORD|password|JWT_SECRET|SECRET_KEY|ANON_KEY|SERVICE_ROLE_KEY)[=: ]+)[^[:space:]]+#\1[REDACTED]#g'
+            fi
             exit 1
           fi
           echo "Isolated local Supabase stack started successfully."
@@ -50,6 +57,8 @@ jobs:
           } >> "$GITHUB_ENV"
       - name: Run pgTAP schema and security tests
         run: supabase test db
+      - name: Verify trusted Supabase Admin signup and confirmation lifecycle
+        run: node scripts/test-trusted-signup-admin-lifecycle.mjs
       - name: Build Next.js for authenticated API integration
         run: npm run build
       - name: Start Next.js production server

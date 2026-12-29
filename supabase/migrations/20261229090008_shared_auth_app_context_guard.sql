@@ -9,7 +9,7 @@ security definer
 set search_path = ''
 as $function$
 begin
-  if new.raw_user_meta_data ->> 'app_context' is distinct from 'mindmap-pro'
+  if new.raw_app_meta_data ->> 'app_context' is distinct from 'mindmap-pro'
      and pg_catalog.to_regclass('public.user_profiles') is not null then
     insert into public.user_profiles (id, email, display_name, role, active)
     values (
@@ -34,6 +34,6 @@ for each row execute function public.handle_new_user();
 revoke all on function public.handle_new_user() from public, anon, authenticated;
 
 comment on function public.handle_new_user() is
-  'Creates Gallery Abah POS profiles for legacy/default Gallery Abah registrations; explicitly tagged MindMap Pro signups do not create POS profiles.';
+  'Creates Gallery Abah POS profiles for legacy/default Gallery Abah registrations; only server-provisioned MindMap Pro identities carrying trusted app_metadata do not create POS profiles; user metadata is not trusted.';
 
 commit;
