@@ -76,7 +76,7 @@ export default {
     headers.delete("x-mindmap-proxy-timestamp");
     headers.delete("x-mindmap-proxy-signature");
     // Do not propagate visitor-controlled forwarding headers to the origin.
-    // The signed CF-Connecting-IP assertion is the sole network identity
+    // The signed application-owned client identity header is the sole network identity
     // consumed by the signup route.
     headers.delete("cf-connecting-ip");
     headers.delete("x-forwarded-for");
